@@ -1,0 +1,132 @@
+# FIDELITY-LOG.md — WordCraft / Word 2013 Arabic fidelity work log
+
+A running log of the work done in this repository to make WordCraft match
+Microsoft Word 2013 for Arabic research documents. New entries go on top.
+All numbers below were measured, never invented; the reference is always
+real Word 2013 (never LibreOffice).
+
+## 2026-12-04 — GitHub push (this repo)
+
+- Repository created: `eltaieb-eltalib/muse-word-craft` (private).
+- The 9 local commits (baseline + Phases 2, 3, 5, 6, 11) are pushed to
+  `main` step by step via the GitHub Git Data API — plain `git push`
+  cannot authenticate here (the stored PAT is wired for api.github.com
+  only). Procedure: `push-to-github.py` (see PUSH.md).
+- Note: the local baseline tree is NOT byte-identical to upstream HEAD
+  (`storytold/wordcraft` 8d75a12b). It has our `ARCHITECTURE.md` added
+  and lacks 18 upstream `log/` probe files (fredfix rounds 6/17/18).
+  The baseline pushed here is our local tree (1,409 files, 35 MB).
+
+## 2026-12-04 — Fixes round 1 (font substitution) — in progress
+
+Coordinator working in `fixes-round1/` (not yet committed):
+1. Re-run the smoke test with the real Simplified Arabic now installed on
+   the host — does WordCraft pick up system fonts?
+2. Fix 1: bundle the genuine Simplified Arabic into `assets/fonts/` OR
+   wire fontdb to prefer the installed system font; verify `w:cs` /
+   `font_cs` drives face choice.
+3. Fix 2: Arabic entry in `script_fallbacks` + a fallback that never
+   splits a joining word.
+4. Verify PDF visual-order / ToUnicode for RTL.
+5. Write `fixes-round1.md`.
+Kashida justification is NOT in this round — it is the next turn's work
+(the biggest engine change).
+
+## 2026-12-03 — Phase 11: baseline comparison (DONE)
+
+Compared the SM thesis (Word 2013 reference PDF, 100 pp) against the
+WordCraft render (109 pp) page by page — `comparison-baseline/`.
+- SSIM mean **0.8124**, median 0.7971; mean abs pixel diff 11.67.
+- Position median |dx| 99.58 pt, |dy| 54.60 pt. Divider pages
+  near-perfect (|dx| 2.6–7.0, |dy| 0.2–0.8).
+- Worst pages: Word 6 (abstract split, SSIM 0.6519), Word 87/89/92
+  (table geometry).
+- Drift by section: front matter +2, Ch1 +1, Ch2 +6, Ch3/Ch4/Conclusion/
+  References/Appendix 0. Total **+9 pages**.
+- No content missing or invented in either direction; 83 footnotes render.
+- Cover logo duplicated on WordCraft p1 (minor).
+
+## 2026-12-03 — Root cause of the +9-page gap (measured)
+
+**Arabic font substitution.** Simplified Arabic is name-matched to Noto
+Naskh Arabic (`crates/fonts/src/word.rs:86`, `:304`):
+- +3.7% wider advances, +2.7% taller lines (fontTools-measured).
+- Line height is built from the substitute's hhea metrics
+  (`word.rs:756` `line_metrics()`, `lines.rs:589–596`): 40.9 vs Word's
+  39.8 pt/line (+1.1 pt × ~2,500 lines).
+- Justified lines absorb width via spaces only (no kashida), so lines
+  break earlier (~7–8 words/line vs Word's ~10–11 in Ch2).
+Also flagged: data-table `tblGrid` sums (340–482 pt) disagree with
+first-row `tcW` sums (468 pt) in all 13 tables — the table-geometry cause
+for the worst table pages.
+
+## 2026-12-03 — Phase 6: prior-art research (DONE)
+
+`prior-art.md` — all 9 user-listed sources apply with caveats. Three new
+benchmark tests added: `justify-kashida`, `rtl-narrow-block`,
+`line-spacing-matrix`. Two ONLYOFFICE community threads were unread
+(fetch failed) and are marked as such in the file.
+
+## 2026-12-03 — Phase 5: settings comparison (DONE)
+
+`word-settings-comparison.html` — 59 settings: **39 match / 12 differ /
+8 unknown**. Geometry all matches (Letter, 1″ margins, 14 sections,
+restarts lowerRoman i; decimal 1/13/64/67/80/83, footnote restart each
+page, cell margins 108 twips). Differences concentrate in fonts +
+justification + line height. The 8 unknowns all trace to craft-libs not
+being vendored (docGrid snapping, docDefaults, themeFontLang,
+defaultTabStop, etc.).
+
+## 2026-12-03 — Phase 2: architecture (DONE)
+
+`ARCHITECTURE.md` (922 lines). WordCraft 0.18.1, Rust edition 2024, MIT
+OR Apache-2.0, 15 crates, 3 apps (desktop, CLI, WASM). Custom pure-Rust
+layout engine (no browser/CSS). Arabic shaping = real HarfBuzz via
+pure-Rust harfrust 0.13.3; bidi = real UAX #9 via unicode-bidi 0.3.18.
+Model already carries `rtl` / `cs` / `font_cs` / `size_cs` / `lang_bidi`,
+`ParaProps.bidi`, `SectionProps.rtl`, `Document.passthrough`.
+GAPS found:
+- (a) no Arabic font bundled (`assets/fonts/` = Inter, JetBrains Mono,
+  Source Sans 3, Source Serif 4 only);
+- (b) **no kashida/tatweel justification** — spaces only
+  (`layout/src/para/justify.rs`, `lines.rs:813` `justify_line`);
+- (c) no Arabic arm in `script_fallbacks` (`fonts/src/script.rs`);
+- (d) "Simplified Arabic" name-matched to Naskh substitutes
+  (`fonts/src/word.rs:86–87, 304`), no metric twin;
+- (e) PDF RTL is a separate re-derivation (`pdf/src/glyphs.rs`
+  `visual_order`).
+CRITICAL: the DOCX parser is NOT in this checkout — `crates/docx` is a
+thin bridge to `craft-docx` / `craft-wordmodel` in external craft-libs
+rev `d73e274…` (not vendored); DOCX-parser work needs that source.
+
+## 2026-12-03 — Phase 3: reference environment (DONE)
+
+`REFERENCE_ENV.md` — Word 2013 SP1 32-bit (WINWORD.EXE 15.0.4569.1504),
+Windows 7 Pro SP1 32-bit, locale 0409 en-US, Simplified Arabic at
+`C:\Windows\Fonts\simpo.ttf` (124,628 B, genuine Monotype).
+
+## 2026-12-03 — Phase 1: independent copy (DONE)
+
+- Upstream: `https://github.com/storytold/wordcraft` (ArtCraft team's
+  pure-Rust clean-room Word reimplementation), HEAD
+  `8d75a12b482092a9188022e9b956f9fad6f71404`. Pristine clone kept
+  read-only at `~/workspace/.wordcraft-upstream/`.
+- This repo is the independent copy for Arabic fidelity work.
+- Toolchain: rustc/cargo 1.100.1 via rustup. Build OK:
+  `cargo build -p wordcraft-cli --release` in 16m 13s; binary
+  `target/release/wordcraft-cli` (78,710,904 B), `wordcraft-cli 0.18.1`.
+- Build gotcha: cargo's built-in git fetch ignores the egress proxy and
+  stalls — MUST use `CARGO_NET_GIT_FETCH_WITH_CLI=true`.
+- Test file: the SM thesis docx (282,659 B) + its Word 2013 reference
+  PDF (100 pp). Also available: e-marketing thesis (107 pp), POM thesis
+  (48 pp).
+
+## Rules of this project (user orders)
+
+- Follow the 17-phase plan exactly, in order, no shortcuts.
+- Word 2013 is the ONLY reference (never LibreOffice as reference).
+- Use the SAME real docx in both; never modify the test docx to make
+  WordCraft look good; never invent results or metrics.
+- Fix the ENGINE, not the test.
+- Separate Rendering Fidelity from Round-trip Fidelity.
+- Never claim 100% unless the full benchmark proves it.
