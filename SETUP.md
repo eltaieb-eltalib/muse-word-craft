@@ -37,6 +37,34 @@ CARGO_NET_GIT_FETCH_WITH_CLI=true cargo build -p wordcraft-cli --release
 - **Binary:** `target/release/wordcraft-cli` — 78,710,904 B, `wordcraft-cli 0.18.1`.
 - Known slow steps: git fetches of storytold forks (egui 81M, craft-libs 100M, harfbuzz 120M, vectorcraft 80M, winit, winprint.rs) and the final LTO link of `wordcraft-cli` (~12 min CPU on 1.5 cores).
 
+## System fonts prerequisite (Simplified Arabic)
+
+WordCraft resolves a document's requested family to an **installed** font
+first (`crates/fonts/src/word.rs::resolve`: `db.has_family(family)` wins,
+`substituted=false`). Arabic research documents request **Simplified
+Arabic**; when it is not installed WordCraft silently substitutes Noto
+Naskh Arabic (+3.7% wider advances, +2.7% taller lines) and the SM thesis
+costs **+7 pages (109 vs 102)**. Install it before measuring anything:
+
+```sh
+# Genuine Monotype file supplied by the user for this research:
+# ~/workspace/fonts/Simplified-Arabic.ttf (md5 dd1e2ecd17620c6c80cdc79f20aa1bde)
+sudo mkdir -p /usr/share/fonts/truetype/simplified-arabic
+sudo cp ~/workspace/fonts/Simplified-Arabic.ttf /usr/share/fonts/truetype/simplified-arabic/simpo.ttf
+sudo fc-cache
+fc-list | grep -i simplified   # must show simpo.ttf
+fc-match "Simplified Arabic"   # must print: simpo.ttf: "Simplified Arabic" "Regular"
+```
+
+Do **not** bundle `simpo.ttf` into this repo: it is a proprietary Monotype
+font, and the repo's clean-room rules (AGENTS.md §23–25) keep font files
+out of app repos (they belong in craft-fonts) and forbid copying another
+product's assets. The installed-font path is the mechanism this codebase
+intends ("Proprietary font requests use installed fonts"). Only the
+Regular face is installed here; Word's reference PDF also embeds a real
+`Simplified Arabic,Bold`, which WordCraft synthesises from Regular
+(`synth_bold`) — a genuine bold face is a known follow-up.
+
 ## Run (headless CLI)
 ```sh
 ./target/release/wordcraft-cli --help
