@@ -101,6 +101,20 @@ pub fn script_fallbacks(c: char) -> &'static [&'static str] {
         return COLOR_EMOJI;
     }
     match c.script() {
+        // Arabic: Word's own Arabic document fonts first (their metrics are what
+        // Word lays out), then the open faces. The same order as the Naskh
+        // substitutes in `word.rs`: a missing Arabic font is drawn in Noto Naskh
+        // Arabic only when none of Word's Arabic faces is installed.
+        Script::Arabic => &[
+            "Simplified Arabic",
+            "Traditional Arabic",
+            "Arabic Typesetting",
+            "Sakkal Majalla",
+            "Noto Naskh Arabic",
+            "Amiri",
+            "Noto Sans Arabic",
+            "Vazirmatn",
+        ],
         Script::Myanmar => &["Myanmar Text", "Noto Sans Myanmar", "Padauk", "Pyidaungsu", "Noto Serif Myanmar", "Myanmar Sangam MN", "Myanmar MN"],
         Script::Khmer => &["Leelawadee UI", "Khmer UI", "Noto Sans Khmer", "Noto Serif Khmer", "Khmer OS", "Khmer Sangam MN", "Khmer MN"],
         Script::Devanagari => &["Nirmala UI", "Mangal", "Kohinoor Devanagari", "Noto Sans Devanagari", "Noto Serif Devanagari", "Lohit Devanagari"],
@@ -201,6 +215,23 @@ mod tests {
         assert!(fallback_rank('မ', "Noto Sans Myanmar") < fallback_rank('မ', "Myanmar Sangam MN"));
         assert!(fallback_rank('த', "Noto Sans Tamil") < fallback_rank('த', "Arial"));
         assert_eq!(fallback_rank('a', "Arial"), fallback_rank('a', "Noto Sans"));
+    }
+
+    #[test]
+    fn arabic_prefers_microsoft_arabic_faces_over_open_substitutes() {
+        let list = script_fallbacks('ا');
+        assert_eq!(list.first(), Some(&"Simplified Arabic"));
+        assert!(list.contains(&"Traditional Arabic"));
+        assert!(list.contains(&"Noto Naskh Arabic"));
+        let pos = |n: &str| list.iter().position(|x| *x == n).unwrap();
+        assert!(pos("Simplified Arabic") < pos("Noto Naskh Arabic"));
+        assert!(pos("Traditional Arabic") < pos("Noto Naskh Arabic"));
+        assert!(pos("Noto Naskh Arabic") < pos("Noto Sans Arabic"));
+        assert!(fallback_rank('ا', "Simplified Arabic") < fallback_rank('ا', "Noto Naskh Arabic"));
+        assert!(fallback_rank('ا', "Noto Naskh Arabic") < fallback_rank('ا', "Arial"));
+        // The Arabic arm does not leak into other scripts.
+        assert!(script_fallbacks('a').is_empty());
+        assert!(!script_fallbacks('ก').contains(&"Simplified Arabic"));
     }
 
     #[test]

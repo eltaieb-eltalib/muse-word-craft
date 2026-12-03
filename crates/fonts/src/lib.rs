@@ -580,6 +580,34 @@ mod tests {
         }
     }
 
+    /// An installed Simplified Arabic beats the open Naskh substitute for Arabic
+    /// fallback, per character and for a whole run, so a Latin run carrying an
+    /// Arabic word keeps Word's metrics and the word's letters join in one face.
+    #[test]
+    fn arabic_fallback_prefers_installed_simplified_arabic() {
+        let db = FontDb::global();
+        if !db.has_family("Simplified Arabic") || !db.has_family("Noto Naskh Arabic") {
+            eprintln!("skipped: Simplified Arabic and Noto Naskh Arabic must both be installed");
+            return;
+        }
+        // Load both faces first: the ranking only decides between loaded faces.
+        let _ = db.face("Noto Naskh Arabic", "Regular");
+        let _ = db.face("Simplified Arabic", "Regular");
+        let latin = db.face(DEFAULT_FAMILY, "Regular");
+        assert!(!latin.covers('ع'), "the bundled serif has no Arabic");
+        let fb = db.fallback_for('ع', latin.id()).expect("Arabic fallback");
+        assert_eq!(fb.family, "Simplified Arabic", "got {}", fb.family);
+        let run: Vec<char> = "العربية".chars().collect();
+        let f = db.fallback_for_run(&run, latin.id(), false, false).expect("run fallback");
+        assert_eq!(f.family, "Simplified Arabic", "got {}", f.family);
+        assert!(run.iter().all(|c| f.covers(*c)), "one face covers the whole word");
+        // Joined forms in that face: the same letter differs alone and inside a word.
+        let alone = shape(&f, "ع", &[], |c| c);
+        let joined = shape(&f, "ععع", &[], |c| c);
+        assert_eq!((alone.len(), joined.len()), (1, 3));
+        assert!(joined.iter().any(|g| g.gid != alone[0].gid), "letters take their joining forms");
+    }
+
     #[test]
     fn works_without_craft_fonts() {
         // Always true without CRAFT_FONTS_DIR; with it, the bundled fonts must still all load.

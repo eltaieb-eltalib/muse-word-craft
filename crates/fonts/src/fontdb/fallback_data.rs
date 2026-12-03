@@ -200,14 +200,18 @@ pub(super) fn read_fallback_file(path: &std::path::Path) -> Option<Vec<u8>> {
 }
 
 /// Families preferred for right-to-left scripts (Persian, Arabic, Urdu, Hebrew) when the
-/// document's font lacks them: open fonts with full Persian coverage first (the Persian-only
-/// letters پ چ ژ گ, the Persian digits), then the platforms' own.
+/// document's font lacks them: Word's own Arabic faces first when installed (Simplified Arabic
+/// and Traditional Arabic are what Word lays out, so they keep its metrics; the open Naskh
+/// faces are wider and reflow the text), then the open fonts with full Persian coverage
+/// (the Persian-only letters پ چ ژ گ, the Persian digits), then the platforms' own.
 /// Right-to-left script fonts (Hebrew, Arabic, Persian, Syriac…) in fallback order.
 /// Windows prioritizes David/Miriam (Office) and Segoe UI (standard).
 /// macOS prioritizes Helvetica, Geeza Pro (system), and SF fonts.
 /// Linux uses Noto fonts.
 #[cfg(windows)]
 pub const RTL_FALLBACKS: &[&str] = &[
+    "Simplified Arabic",
+    "Traditional Arabic",
     "Vazirmatn",
     "Noto Naskh Arabic",
     "Noto Sans Arabic",
@@ -226,6 +230,8 @@ pub const RTL_FALLBACKS: &[&str] = &[
 
 #[cfg(target_os = "macos")]
 pub const RTL_FALLBACKS: &[&str] = &[
+    "Simplified Arabic",
+    "Traditional Arabic",
     "Helvetica",
     "Vazirmatn",
     "Noto Naskh Arabic",
@@ -239,8 +245,18 @@ pub const RTL_FALLBACKS: &[&str] = &[
 ];
 
 #[cfg(not(any(windows, target_os = "macos")))]
-pub const RTL_FALLBACKS: &[&str] =
-    &["Noto Naskh Arabic", "Noto Sans Arabic", "Noto Sans Hebrew", "Vazirmatn", "Segoe UI", "Arial", "Tahoma", "DejaVu Sans"];
+pub const RTL_FALLBACKS: &[&str] = &[
+    "Simplified Arabic",
+    "Traditional Arabic",
+    "Noto Naskh Arabic",
+    "Noto Sans Arabic",
+    "Noto Sans Hebrew",
+    "Vazirmatn",
+    "Segoe UI",
+    "Arial",
+    "Tahoma",
+    "DejaVu Sans",
+];
 
 /// The ballot boxes ☐ ☑ ☒: a check box's unchecked symbol and its two usual checked ones.
 pub(super) const BALLOT_BOXES: [char; 3] = ['\u{2610}', '\u{2611}', '\u{2612}'];
@@ -340,3 +356,20 @@ pub(super) fn fallback_order(faces: &[Arc<FontFace>], exclude: u32, rtl: bool, c
 }
 
 pub(super) const FALLBACK_CACHE_MAX: usize = 20_000;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Word's own Arabic faces head the RTL fallback order on every platform,
+    /// so an installed Simplified Arabic is preferred over the wider open
+    /// Naskh substitutes. Fails if the order is ever reverted.
+    #[test]
+    fn rtl_fallbacks_prefer_microsoft_arabic_faces() {
+        assert_eq!(RTL_FALLBACKS.first(), Some(&"Simplified Arabic"));
+        assert_eq!(RTL_FALLBACKS.get(1), Some(&"Traditional Arabic"));
+        let pos = |n: &str| RTL_FALLBACKS.iter().position(|x| *x == n).unwrap();
+        assert!(pos("Simplified Arabic") < pos("Noto Naskh Arabic"));
+        assert!(pos("Traditional Arabic") < pos("Noto Naskh Arabic"));
+    }
+}
