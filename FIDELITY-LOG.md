@@ -5,6 +5,34 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 7: keepNext threshold refined (pp 78/79 recovered); Word 92 fix reverted — DONE
+
+Report: `fixes-round7.md`. WordCraft still renders the SM thesis at **100 pp
+vs Word's 100 pp (SSIM mean 0.9341, median 0.9424, r13)** — up from 0.9318.
+The round-6 regression is fully recovered: heading block 186 ("أداة البحث")
+stays at the bottom of p77 (p78: 0.7835 → 0.9499, p79: 0.9248 → 0.9828),
+0 pages regressed. The fix: in `keep_together` (`flow.rs`), a kept paragraph's
+`need` is now based on its fit height (`own`) when the next block is a
+paragraph, and on its full height when the next block is a table — the
+discriminator round 6's global `own` attempt missed (it broke 3 caption
+tests). Word 92 (0.6855) is unchanged and is now the worst page.
+
+**Word 92 root cause confirmed, fix reverted:** the correlation table's
+p-value rows are 17.05 pt instead of Word's 23.5 pt because the Latin digits
+in the RTL runs take their line height from the style's complex-script font
+(Arial) instead of the run's Latin font (Simplified Arabic) — Word picks a
+character's font by script, not by run direction. The segmenter fix (narrow
+`complex` to `rc.cs || is_complex_script`) made the rows match in a unit test
+but changed line breaking document-wide and the render went to **102 pp**,
+so it was reverted. Next (round 8): a line-height-only fix via the existing
+`line_face` mechanism — tall line height from the Latin font, drawing face
+unchanged. The reverted test is documented in the report for re-adding.
+
+**Environment:** a host replacement wiped Simplified Arabic from
+/usr/share/fonts again during the CLI rebuild; the first r12 render came out
+at 111 pp (Noto Naskh fallback + the reverted fix). Reinstalled from
+`~/workspace/fonts/Simplified-Arabic.ttf` + `fc-cache` before measuring.
+
 ## 2026-12-04 — Fixes round 6: table kept whole + keepNext counts space after — DONE
 
 Report: `fixes-round6.md`. WordCraft still renders the SM thesis at **100 pp

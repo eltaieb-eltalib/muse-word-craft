@@ -501,12 +501,20 @@ impl<'a> Flow<'a> {
             Some(Block::Para(p)) => (rp.space_after - ctx.doc.styles.resolve_para(&p.props).space_before).max(0.0),
             _ => 0.0,
         };
-        let need = height
-            + if rp.keep_next && !closes_page {
-                gap + next_first_line(ctx, self.block, self.laid_width, 0, pb.next_starts_page, &mut ctx.counters.clone())
-            } else {
-                0.0
+        // A kept paragraph measures its keep-with-next fit by its own fit height (`own`,
+        // which lets its last line's leading run into the bottom margin) when the next
+        // block is a paragraph: a heading whose leading runs into the margin stays where
+        // the full height would move it. A caption kept with a table measures by its full
+        // height, because the table starts below it.
+        let need = if rp.keep_next && !closes_page {
+            let base = match ctx.doc.body.get(self.block + 1).map(|b| &**b) {
+                Some(Block::Para(_)) => own,
+                _ => height,
             };
+            base + gap + next_first_line(ctx, self.block, self.laid_width, 0, pb.next_starts_page, &mut ctx.counters.clone())
+        } else {
+            height
+        };
         // (Against the whole column: balanced columns grow to hold it.)
         // With the 0.01 pt of slack the other fit checks take. Balancing from Word 2013's layout
         // keeps the lines and the next paragraph together at the top of a column too (#6821).
