@@ -490,8 +490,17 @@ impl<'a> Flow<'a> {
         // A paragraph closing a section that the next one starts on a new page keeps with
         // nothing: what follows is not on this page (Word ignores Keep with next there; measured for a next-page break, odd and even by analogy).
         let closes_page = pb.next_starts_page && self.p.section.is_some();
-        // A table starts below the paragraph's space after.
-        let gap = if matches!(ctx.doc.body.get(self.block + 1).map(|b| &**b), Some(Block::Table(_))) { rp.space_after } else { 0.0 };
+        // A table starts below the paragraph's space after. A paragraph after it starts
+        // below the larger of this paragraph's space after and its own space before (Word
+        // does not add the two); `next_first_line` already counts the next paragraph's
+        // space before, so the gap adds only the part of the space after that exceeds it.
+        // Without it a heading whose space after is 10 pt is kept where it fits by a few
+        // points too few, and Word moves it with its paragraph.
+        let gap = match ctx.doc.body.get(self.block + 1).map(|b| &**b) {
+            Some(Block::Table(_)) => rp.space_after,
+            Some(Block::Para(p)) => (rp.space_after - ctx.doc.styles.resolve_para(&p.props).space_before).max(0.0),
+            _ => 0.0,
+        };
         let need = height
             + if rp.keep_next && !closes_page {
                 gap + next_first_line(ctx, self.block, self.laid_width, 0, pb.next_starts_page, &mut ctx.counters.clone())

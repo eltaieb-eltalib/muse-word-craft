@@ -13865,6 +13865,51 @@ fn keep_with_next_carries_the_heading_when_a_three_line_paragraph_moves_whole() 
     assert_eq!(pages(fit - 1, true), [0, 0, 0, 0]);
 }
 
+/// A heading kept with the next paragraph counts its space after in the room it needs, as
+/// in Word: where the heading and the paragraph's first lines fit only without that space,
+/// the heading goes over with the paragraph instead of staying alone at the foot of the
+/// page. Swept over the filler lines above and the heading's space before in 1 pt steps,
+/// so the room left lands in the space-after window.
+#[test]
+fn a_kept_heading_counts_its_space_after() {
+    let pages = |fillers: usize, push: f32| -> [usize; 2] {
+        let mut d = Document::new();
+        let plain = ParaProps {
+            space_before: Some(0.0),
+            space_after: Some(0.0),
+            line_spacing: Some(wordcraft_doc::props::LineSpacing::Multiple(1.0)),
+            widow_control: Some(true),
+            ..Default::default()
+        };
+        let para = |text: &str, p: &ParaProps| {
+            let mut x = wordcraft_doc::Paragraph::with_text(text, Default::default());
+            x.props = p.clone();
+            wordcraft_doc::para_block(x)
+        };
+        d.body = (0..fillers).map(|i| para(&format!("F{i}"), &plain)).collect();
+        let heading = ParaProps { keep_next: Some(true), space_after: Some(10.0), space_before: Some(push), ..plain.clone() };
+        d.body.push(para("HEADING", &heading));
+        d.body.push(para("Bb\nBc\nBd\nBe\nBf\nBg\nBh\nBi", &plain));
+        let l = lay(&d);
+        [l.caret(&Pos::body(fillers, 0)).unwrap().page, l.caret(&Pos::body(fillers + 1, 0)).unwrap().page]
+    };
+    let mut moved = false;
+    for fillers in 25..50 {
+        for push in 0..20 {
+            let [h, b] = pages(fillers, push as f32);
+            assert_eq!(
+                h,
+                b,
+                "{fillers} filler lines, {push} pt before the heading: the heading is on page {} but its paragraph starts on page {}",
+                h + 1,
+                b + 1
+            );
+            moved |= h > 0;
+        }
+    }
+    assert!(moved, "the heading never moved to a later page");
+}
+
 /// The chain case of #966: a kept heading before a kept paragraph before a long one all move
 /// over when the last one cannot start on the page, and all stay when it can.
 #[test]
@@ -19258,6 +19303,42 @@ fn a_caption_kept_with_an_unsplittable_row_counts_the_border_below_it() {
             assert_eq!(caption, row, "{fill} filler lines, {push} pt before the caption: the caption stays on page {} alone", caption + 1);
         }
     }
+}
+
+/// A caption kept with a table whose rows all can't split goes over with the whole table
+/// when the table fits on one page, as in Word, instead of staying alone at the foot of
+/// the page with only its header and first row: the table is not split when it fits whole
+/// on the next page. Swept over the filler lines above, so the caption lands at every
+/// offset from the foot of the page.
+#[test]
+fn a_caption_kept_with_an_unsplittable_table_goes_over_with_the_whole_table() {
+    let mut moved = false;
+    for fill in 20..45 {
+        let mut d = ruled_table(fill, 3, 0.5);
+        let Some(wordcraft_doc::Block::Table(t)) = d.body.get_mut(fill).map(std::sync::Arc::make_mut) else { panic!("no table") };
+        t.rows[0].props.header = true;
+        for row in &mut t.rows {
+            row.props.cant_split = true;
+        }
+        let mut caption = wordcraft_doc::Paragraph::with_text("Caption", Default::default());
+        caption.props.keep_next = Some(true);
+        // No space after: what a kept paragraph's space after adds is not this test's.
+        caption.props.space_after = Some(0.0);
+        d.insert_block(StoryRef::Body, &Path::top(fill), wordcraft_doc::Block::Para(caption)).unwrap();
+        let l = lay(&d);
+        let page_of = |hit: &dyn Fn(&Placed) -> bool| l.pages.iter().position(|p| p.items.iter().any(hit)).unwrap();
+        let caption_page = page_of(&|it| matches!(it, Placed::Lines { story: StoryRef::Body, path, .. } if *path == Path::top(fill)));
+        let last_row = page_of(&|it| matches!(it, Placed::Cell { row: 2, .. }));
+        assert_eq!(
+            caption_page,
+            last_row,
+            "{fill} filler lines: the caption is on page {} but the table's last row is on page {}",
+            caption_page + 1,
+            last_row + 1
+        );
+        moved |= caption_page > 0;
+    }
+    assert!(moved, "the caption never moved to a later page");
 }
 
 /// A double-spaced caption kept with a table fits by itself where its text does, its last line's

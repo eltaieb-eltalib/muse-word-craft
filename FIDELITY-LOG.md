@@ -5,6 +5,37 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 6: table kept whole + keepNext counts space after — DONE
+
+Report: `fixes-round6.md`. WordCraft still renders the SM thesis at **100 pp
+vs Word's 100 pp (SSIM mean 0.9318, median 0.9422, r10)** — up from 0.9227.
+The keepNext heading is fixed (Word 49: 0.7347 → 0.9238) and the table pages
+improved (86: 0.74 → 0.84, 87: 0.73 → 0.83, 91: 0.69 → 0.81). 12 pages
+improved, 2 regressed (pp 78/79 — see below). Word 92 (0.6855) is unchanged
+and is now the worst page.
+
+**Fix A — table kept whole** (`table_flow.rs`, `table_start_need`): a table whose
+rows all have `cantSplit` and that fits on one page is kept whole — the caption
+kept with it goes over with the whole table, not just its header + first-row
+start. The −24.9 pt offset on p91 was the caption staying on p90 with the
+header while the rows spilled to p91. **Fix B — keepNext counts space after**
+(`flow.rs`, `keep_together`): the `need` omitted the kept paragraph's
+`space_after` before a following paragraph (it was counted only before a
+table). Heading block 145 fit by 4.0 pt without it; Word moves it. Both fixes
+have regression tests verified to fail without the fix and pass with it.
+Layout suite: 910 passed (908 + 2 new), 3 failed (pre-existing hyphenation).
+
+**Regression:** the gap fix also moves heading block 186 ("أداة البحث"), which
+Word keeps at the bottom of p77 — it exceeds by only 1.5 pt with the gap,
+vs 6.0 pt for block 145, so Word's added amount is between 4 and 8.5 pt, not
+the full 10 pt space_after. pp 78 (0.95 → 0.78) and 79 (0.98 → 0.93) are
+worse. Next: refine the keepNext threshold; then Word 92 (correlation-table
+note on p91 in WC vs p92 in Word, plus correlation row heights drifting ~19 pt).
+
+**Environment:** a host restart wiped Simplified Arabic from /usr/share/fonts
+and the first r9 render came out at 109 pp (Noto Naskh fallback) — reinstalled
+from `~/workspace/fonts/Simplified-Arabic.ttf` + `fc-cache` before measuring.
+
 ## 2026-12-04 — Fixes round 5: Arabic kerning (GPOS `kern`) — DONE, last +1 page CLOSED
 
 Report: `fixes-round5.md`. WordCraft now renders the SM thesis at **100 pp

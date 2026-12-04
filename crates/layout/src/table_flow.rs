@@ -75,6 +75,10 @@ pub(crate) fn footer_table_wraps(ctx: &mut Ctx, pb: &PageBuilder) -> Vec<WrapAre
 /// with the table goes over with it when that much is not left, as in Word.
 /// Before Word 2013 layout (compatibility mode 15) the header rows may stay alone at the foot of a
 /// page, so the paragraph keeps with them only.
+/// A table whose rows all can't split is kept whole by Word when it fits on one page: the
+/// paragraph kept with it goes over with the whole table, not just its header and the start of
+/// its first row. A table with a splittable first row keeps the old behaviour (the caption goes
+/// over with the header and the start of the first row, which may split under it).
 pub(crate) fn table_start_need(ctx: &mut Ctx, t: &wordcraft_doc::Table, block: usize, width: f32) -> f32 {
     // A look ahead: list and equation numbers in the cells don't count yet.
     let (counters, eq_count) = (ctx.counters.clone(), ctx.eq_count);
@@ -82,6 +86,13 @@ pub(crate) fn table_start_need(ctx: &mut Ctx, t: &wordcraft_doc::Table, block: u
     (ctx.counters, ctx.eq_count) = (counters, eq_count);
     let headers = t.rows.iter().take_while(|r| r.props.header).count();
     let head: f32 = tl.rows.iter().take(headers).map(|r| r.height).sum();
+    if !t.rows.is_empty() && t.rows.iter().all(|r| r.props.cant_split) {
+        let total: f32 = tl.rows.iter().map(|r| r.height).sum();
+        let body_h = ctx.doc.sections().into_iter().find(|(end, _)| *end >= block).map(|(_, s)| s.text_height()).unwrap_or(f32::MAX);
+        if total <= body_h {
+            return total;
+        }
+    }
     if headers > 0 && ctx.doc.settings.compat_mode < wordcraft_doc::COMPAT_MODE_CURRENT {
         // With the border below the last of them, as `place_table` places them.
         return head + tl.rows.get(headers - 1).map_or(0.0, |r| r.edge);
