@@ -14470,6 +14470,55 @@ fn latin_text_in_a_right_to_left_run_uses_the_latin_font_for_its_line_height() {
     assert!((height(1) - height(0)).abs() < 0.5, "p-value row {} vs Arabic row {}", height(1), height(0));
 }
 
+/// A centred fixed-layout table with no explicit width floors every column at an equal share
+/// of the available width, as Word does: a column narrower than `avail / ncols` is widened to
+/// the share, and a wider one keeps its grid width. (Round 9: the thesis's auto-width tables
+/// — all centred — render 21–27% wider in Word than their grid: grid [141.75, 85.05, 113.4]
+/// renders [156, 156, 156] = 468/3, grid [170.1, 85.05, 85.05, 70.85, 70.85] renders
+/// [170.1, 93.6, 93.6, 93.6, 93.6] = max(grid, 468/5) — and WordCraft rendered them at the
+/// grid width, which is what made pp 87/88/89/91 the worst pages. A table with an explicit
+/// width keeps it, and a non-centred fixed table without a width keeps its grid — both are
+/// Word-measured — so only the centred auto-width case is floored.)
+#[test]
+fn fixed_auto_width_table_floors_columns_at_an_equal_share() {
+    crate::test_fonts();
+    let mut t = Table::new(1, 3, 468.0);
+    t.grid = vec![100.0, 100.0, 200.0];
+    for (cell, w) in t.rows[0].cells.iter_mut().zip([100.0, 100.0, 200.0]) {
+        cell.props.width = Some(w);
+    }
+    t.props.fixed = true;
+    t.props.align = Some(Align::Center);
+    // `width` stays None: `tblW` auto, as in the thesis tables.
+    let widths = |t: Table| {
+        let mut d = Document::new();
+        d.body = vec![Arc::new(Block::Table(t))];
+        let l = lay(&d);
+        let mut widths: Vec<f32> = l.pages[0]
+            .items
+            .iter()
+            .filter_map(|it| if let Placed::Cell { rect, row, covered: false, .. } = it { (*row == 0).then_some(rect.w) } else { None })
+            .collect();
+        widths.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        widths
+    };
+    let centred = widths(t.clone());
+    // The two 100 pt columns are floored to the 468/3 = 156 pt share; the 200 pt column
+    // keeps its grid width. Without the floor they would measure 100 pt.
+    assert_eq!(centred.len(), 3, "three cells in the row, got {centred:?}");
+    assert!((centred[0] - 156.0).abs() < 0.5, "first narrow column floored to 156, got {}", centred[0]);
+    assert!((centred[1] - 156.0).abs() < 0.5, "second narrow column floored to 156, got {}", centred[1]);
+    assert!((centred[2] - 200.0).abs() < 0.5, "wide column keeps its 200 pt grid width, got {}", centred[2]);
+    // The same table left-aligned is not floored: it keeps its grid.
+    let mut plain = t;
+    plain.props.align = None;
+    let uncentred = widths(plain);
+    assert_eq!(uncentred.len(), 3, "three cells in the row, got {uncentred:?}");
+    assert!((uncentred[0] - 100.0).abs() < 0.5, "left-aligned narrow column keeps 100 pt, got {}", uncentred[0]);
+    assert!((uncentred[1] - 100.0).abs() < 0.5, "left-aligned narrow column keeps 100 pt, got {}", uncentred[1]);
+    assert!((uncentred[2] - 200.0).abs() < 0.5, "left-aligned wide column keeps 200 pt, got {}", uncentred[2]);
+}
+
 /// Word kerns a run only when Kerning for fonts (`w:kern`) is set and the font is at least that
 /// size; WordCraft kerned everything, so its lines held more text than Word's (measured in Word for
 /// Windows with Calibri at 14 pt: no `w:kern`, `w:kern="0"` and a threshold above the size are
