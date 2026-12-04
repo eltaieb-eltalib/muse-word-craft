@@ -5,6 +5,30 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-05 — Fixes round 21: the second factor is line composition — p61 FIXED, all 100 pages ≥ 0.90
+
+Report: `fixes-round21.md`. **Engine changed: `word_overrun_cap(n_spaces)` refit to
+`0.3344 + 0.2141 / n_spaces`, fitted to the thesis-line values at n=13 (not to the
+uniform-filler ladder).** Round 20's fit (0.3338 + 0.2270/n, f(13)=0.3513) sat on the
+top edge of the 0.0009-wide thesis window [0.3504, 0.3513) and regressed p56; this
+round measured the window's other side in Word 2013 (Win7 VM, 446-block probe: a
+7-word n=13 ladder with uniform «البحث» filler + exact replications of the two
+thesis lines at COLUMN=470). **Key finding: the ladder C-interval [0.3513, 0.3520)
+and the thesis window [0.3504, 0.3512) do NOT overlap** — a single constant at n=13
+cannot match both. The thesis lines measure ~0.03–0.04 pt lower in cap than
+uniform-filler lines at the same n=13 (composition offset −0.0007 in f: repl-p56
+f=0.3508, repl-p61 f=0.3512 vs ladder mean 0.3517). The refit lands f(13)=0.3509
+inside the window (RMS 0.0006 over 18 points, n=13..29). **Validation r35 (100 pp):
+SSIM mean 0.9719 (r33: 0.9706), median 0.9712, min 0.9241 (r33: 0.8497); pages ≥ 0.90:
+100 of 100 (r33: 99); pixdiff 2.289 → 2.204; median |dx| 0.13 pt, |dy| 0.09 pt;
+alignment 1:1 on all 100 pages. p61 FIXED 0.8497 → 0.9653 (+0.1156); p56 0.9708,
+p28 0.9655, p57 0.9668 unchanged (still fixed); p50 +0.0175. Zero pages regressed
+> 0.002. Worst page is now p1 (0.9241, cover).** Also found: «قرارات» is the only
+splitter in the 88-word table (qaf detaches; fragment-method word_arg 35.22656) and
+the p61 line is docx para 282, not 380. Layout suite 920 passed / 3 pre-existing
+hyphenation failures (verified identical on the clean tree); fmt/clippy/layers clean;
+reference md5s unchanged. VM shut down cleanly via QMP; disk + snapshot intact.
+
 ## 2026-12-04 — Fixes round 20: the per-word shrink cap depends on the space count — measured, implemented, and REVERTED
 
 Report: `fixes-round20.md`. **Engine unchanged (reverted to r33)** — the n-dependent cap

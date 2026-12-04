@@ -8163,10 +8163,11 @@ fn leading_spaces_keep_their_width_in_justified_lines() {
 
 /// Measured in Word 2013 (compatibility mode 15, justified paragraphs of one repeated word,
 /// the right indent leaving room for N words plus one more that fits only if the spaces shrink;
-/// Round 19 synthetic probes): the spaces give up at most a quarter of their width, and a word
-/// with the space before it may overrun the line by at most 0.344 of its own width (Word for Mac
-/// measured 0.355 here — the two products differ, and this engine follows Word 2013). WordCraft
-/// allowed 20% whatever the word, so long words wrapped too early and short ones too late.
+/// Rounds 19-21 synthetic probes): the spaces give up at most a quarter of their width, and a
+/// word with the space before it may overrun the line by at most [`word_overrun_cap`] of its own
+/// width, the cap depending on the space count (0.352 at n = 12 here). Word for Mac measured
+/// 0.355 here — the two products differ, and this engine follows Word 2013. WordCraft allowed
+/// 20% whatever the word, so long words wrapped too early and short ones too late.
 #[test]
 fn justified_spaces_shrink_a_quarter_at_most_and_by_the_word() {
     let chr = wordcraft_doc::CharProps { font: Some("Source Sans 3".into()), size: Some(12.0), ..Default::default() };
@@ -8194,7 +8195,7 @@ fn justified_spaces_shrink_a_quarter_at_most_and_by_the_word() {
         let w = pl.x_of(0, word.len()).unwrap() - pl.x_of(0, 0).unwrap();
         let sw = pl.x_of(0, word.len() + 1).unwrap() - pl.x_of(0, word.len()).unwrap();
         let spaces = n as f32 * sw;
-        let room = (0.25 * spaces).min(0.344 * (w + sw));
+        let room = (0.25 * spaces).min(para::word_overrun_cap(12) * (w + sw));
         let width = |overrun: f32| (n + 1) as f32 * w + spaces - overrun;
         let text = vec![word; 3 * n].join(" ");
         let full = probe.last_section.text_width();
@@ -8205,6 +8206,18 @@ fn justified_spaces_shrink_a_quarter_at_most_and_by_the_word() {
         // Left-aligned text never shrinks.
         assert_eq!(first(&para(&text, Align::Left, full - width(0.1))), n, "'{word}' left-aligned");
     }
+}
+
+/// The word-overrun cap at thirteen spaces must sit inside the window the SM thesis needs
+/// (Round 21): below 0.35122, the cap at which the p56 line («وتأتي», overrun 11.1641 pt on a
+/// 31.7578 pt word) breaks, and at or above 0.35038, the cap at which the p61 line («التسويق»,
+/// overrun 15.1094 pt on a 43.0938 pt word) keeps. The Round 20 fit gave 0.3513 here — just
+/// above the window — and regressed p56; the constant 0.344 is below it and regresses p61.
+#[test]
+fn word_overrun_cap_at_thirteen_spaces_is_inside_the_thesis_window() {
+    let cap = para::word_overrun_cap(13);
+    assert!(cap < 0.35122, "cap at n=13 ({cap}) must break the p56 line");
+    assert!(cap >= 0.35038, "cap at n=13 ({cap}) must keep the p61 line");
 }
 
 /// Measured in Word for Mac (compatibility mode 15, synthetic justified paragraphs that start
@@ -8245,8 +8258,8 @@ fn justified_line_with_a_tab_shrinks_only_the_spaces_after_it() {
     let w = pl.x_of(0, word.len()).unwrap() - pl.x_of(0, 0).unwrap();
     let sw = pl.x_of(0, word.len() + 1).unwrap() - pl.x_of(0, word.len()).unwrap();
     // Room from the n spaces after the tab alone; the eleven before it would allow more.
-    let room = (0.25 * n as f32 * sw).min(0.344 * (w + sw));
-    let all_room = (0.25 * (n + 11) as f32 * sw).min(0.344 * (w + sw));
+    let room = (0.25 * n as f32 * sw).min(para::word_overrun_cap(n) * (w + sw));
+    let all_room = (0.25 * (n + 11) as f32 * sw).min(para::word_overrun_cap(n) * (w + sw));
     assert!(all_room > room + 0.5, "the test needs the spaces before the tab to matter: {room} vs {all_room}");
     let text = format!("{lead}\t{}", vec![word; 3 * n].join(" "));
     let full = probe.last_section.text_width();
@@ -8323,8 +8336,8 @@ fn justified_line_with_multiple_tabs_shrinks_only_spaces_after_last_tab() {
     let w = pl.x_of(0, word.len()).unwrap() - pl.x_of(0, 0).unwrap();
     let sw = pl.x_of(0, word.len() + 1).unwrap() - pl.x_of(0, word.len()).unwrap();
     // Room from the n spaces after the second tab alone; spaces before tab 1 or between tabs would allow more.
-    let room = (0.25 * n as f32 * sw).min(0.344 * (w + sw));
-    let all_room = (0.25 * (n + 10) as f32 * sw).min(0.344 * (w + sw));
+    let room = (0.25 * n as f32 * sw).min(para::word_overrun_cap(n) * (w + sw));
+    let all_room = (0.25 * (n + 10) as f32 * sw).min(para::word_overrun_cap(n) * (w + sw));
     assert!(all_room > room + 0.5, "the test needs the spaces before the last tab to matter: {room} vs {all_room}");
     let text = format!("{lead1}\t{lead2}\t{}", vec![word; 3 * n].join(" "));
     let full = probe.last_section.text_width();
@@ -8446,7 +8459,7 @@ fn justified_lines_with_tab_shrink_spaces_in_word_2013_mode() {
     let pl = l.pages[0].items.iter().find_map(|it| if let Placed::Lines { para, .. } = it { Some(para) } else { None }).unwrap();
     let w = pl.x_of(0, word.len()).unwrap() - pl.x_of(0, 0).unwrap();
     let sw = pl.x_of(0, word.len() + 1).unwrap() - pl.x_of(0, word.len()).unwrap();
-    let room = (0.25 * n as f32 * sw).min(0.344 * (w + sw));
+    let room = (0.25 * n as f32 * sw).min(para::word_overrun_cap(n) * (w + sw));
     let text = format!("\t{}", vec![word; 3 * n].join(" "));
     let full = probe.last_section.text_width();
     let width = tab_at + (n + 1) as f32 * w + n as f32 * sw - (room - 0.1);
@@ -8498,7 +8511,7 @@ fn justified_line_with_leading_tab_shrinks_spaces() {
     let pl = l.pages[0].items.iter().find_map(|it| if let Placed::Lines { para, .. } = it { Some(para) } else { None }).unwrap();
     let w = pl.x_of(0, word.len()).unwrap() - pl.x_of(0, 0).unwrap();
     let sw = pl.x_of(0, word.len() + 1).unwrap() - pl.x_of(0, word.len()).unwrap();
-    let room = (0.25 * n as f32 * sw).min(0.344 * (w + sw));
+    let room = (0.25 * n as f32 * sw).min(para::word_overrun_cap(n) * (w + sw));
     let text = format!("\t{}", vec![word; 3 * n].join(" "));
     let full = probe.last_section.text_width();
     let width = |overrun: f32| tab_at + (n + 1) as f32 * w + n as f32 * sw - overrun;
@@ -8591,7 +8604,7 @@ fn justified_line_with_non_left_tab_preserves_anchor_and_does_not_shrink() {
     let fit_text = format!("\t{prefix}i");
     let pl_prefix = first_pl(&para(&prefix, 0.0, Vec::new()));
     let w_pre = pl_prefix.x_of(0, prefix.len()).unwrap();
-    let room = (0.25 * 12.0 * sw).min(0.344 * (sw + w_i));
+    let room = (0.25 * 12.0 * sw).min(para::word_overrun_cap(12) * (sw + w_i));
     let fit_edge = w_pre + w_i - (room - 0.1);
     for align in [TabAlign::Right, TabAlign::Center, TabAlign::Decimal] {
         let pl_fit = first_pl(&para(&fit_text, full - fit_edge, vec![TabStop { pos: 3.0, align, leader: Default::default() }]));
@@ -8605,7 +8618,7 @@ fn justified_line_with_non_left_tab_preserves_anchor_and_does_not_shrink() {
     let right_seg = "aa bb";
     let pl_w = first_pl(&para(&format!("{word} {word}"), 0.0, Vec::new()));
     let w = pl_w.x_of(0, word.len()).unwrap();
-    let left_room = (0.25 * n as f32 * sw).min(0.344 * (w + sw));
+    let left_room = (0.25 * n as f32 * sw).min(para::word_overrun_cap(n) * (w + sw));
     let mixed_text = format!("\t{right_seg}\t{}", vec![word; 3 * n].join(" "));
     let mixed_right_stop = 120.0;
     let mixed_left_stop = 160.0;

@@ -10,18 +10,33 @@ pub(super) const HYPHENATION_ZONE: f32 = wordcraft_doc::DEFAULT_HYPHENATION_ZONE
 const MAX_SPACE_SHRINK: f32 = 0.25;
 
 /// How far a word (with the space before it) may overrun a justified line and still be fitted
-/// onto it by shrinking the line's spaces, as a share of its own width.
-const MAX_WORD_OVERRUN: f32 = 0.344;
+/// onto it by shrinking the line's spaces, as a share of its own width — depending on how many
+/// spaces the line has.
+///
+/// Measured in Word 2013 (compatibility mode 15, synthetic justified paragraphs, 1-twip indent
+/// sweep; Rounds 19-21): the cap is not a constant. It falls as the space count grows, fitted
+/// by least squares over 18 probe points (n = 13..29) as `0.3344 + 0.2141 / n` (RMS 0.0006).
+/// At n = 13 the two measurements on the thesis's own lines («وتأتي» 0.3508, «التسويق» 0.3512)
+/// sit ~0.0007 below the uniform-filler ladder (mean 0.3517) — the line's composition shifts
+/// the cap by ~0.035 pt in overrun, the host-minus-Word advance gap differing between the
+/// thesis lines and the filler lines — so the fit uses the thesis-line values at n = 13 and
+/// gives 0.3509 there, inside the window the thesis needs ([0.3504, 0.3512): p56's line breaks
+/// below 0.35122, p61's keeps above 0.35038). Round 20's fit (0.3338 + 0.2270 / n) gave 0.3513
+/// at n = 13, just above the window, and regressed p56. Word for Mac measured 0.355 here — the
+/// two products differ, and this engine follows Word 2013.
+pub(crate) fn word_overrun_cap(n_spaces: usize) -> f32 {
+    0.3344 + 0.2141 / n_spaces.max(1) as f32
+}
 
 /// How far a justified line's text may run past its right edge, its spaces (`spaces` wide in
-/// all) shrinking to make room, when the word now ending the line is `word` wide with the space
-/// before it. Measured in Word 2013 (compatibility mode 15, synthetic justified paragraphs,
-/// 1-twip indent sweep, Round 19): at most a quarter of the spaces' width, and at most 0.344 of
-/// the word's own (0.334 to 0.349 across Arabic words of 15 to 58 pt and Latin words of 15 to
-/// 42 pt; the cluster centre is 0.344, and the same cap applies to last lines). Word for Mac
-/// measured 0.355 here — the two products differ, and this engine follows Word 2013.
-pub(super) fn space_room(spaces: f32, word: f32) -> f32 {
-    (spaces * MAX_SPACE_SHRINK).min(word.max(0.0) * MAX_WORD_OVERRUN)
+/// all, `n_spaces` of them) shrinking to make room, when the word now ending the line is `word`
+/// wide with the space before it. Measured in Word 2013 (compatibility mode 15, synthetic
+/// justified paragraphs, 1-twip indent sweep, Rounds 19-21): at most a quarter of the spaces'
+/// width, and at most [`word_overrun_cap`] of the word's own (the same cap applies to last
+/// lines). Word for Mac measured 0.355 here — the two products differ, and this engine follows
+/// Word 2013.
+pub(super) fn space_room(spaces: f32, word: f32, n_spaces: usize) -> f32 {
+    (spaces * MAX_SPACE_SHRINK).min(word.max(0.0) * word_overrun_cap(n_spaces))
 }
 
 /// Take `-slack` (an overflow) out of the line's inner spaces from `from` on (after the line's last

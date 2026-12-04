@@ -38,6 +38,8 @@ pub use chars::{draws_something, east_asian_substitute_face, reported_font_name,
 pub(crate) use chars::{ligature_features, remap_range, thai_run_face};
 pub use grid::{Exclusion, Grid, is_east_asian};
 #[cfg(test)]
+pub(crate) use justify::word_overrun_cap;
+#[cfg(test)]
 use lines::break_lines;
 pub(crate) use lines::takes_room;
 pub use model::{CellText, ClKind, Cluster, Enclosed, Glyph, Label, LabelRun, Line, LineEnd, PARA_MARK_WIDTH, ParaEnv, RubyLayout, StyleRun, VisCl};
