@@ -972,7 +972,17 @@ fn finish_table_rows(ctx: &mut Ctx, input: TableRows<'_>) -> TableLayout {
             if c.vmerge != VMerge::Continue
                 && let Some(f) = c.fill
             {
-                items.push(Placed::Fill { rect, color: f });
+                // Word shades a cell below its top border: the fill starts
+                // under the top rule, not on the row's edge. In Word's PDF
+                // the header shading starts at rowTop + border width (p7:
+                // border [105.02, 105.50], shading from 105.51; p91: border
+                // [96.98, 97.46], shading from 97.46), while WordCraft
+                // started the fill on the row edge — its top edge then read
+                // as a second, unshifted top border line beside the shifted
+                // rule (round 14). Inset by the visible top border's width.
+                let top = c.borders.top.filter(Border::is_visible).map_or(0.0, |b| crate::display::rule_width(&b));
+                let fill_rect = Rect::new(rect.x, top, rect.w, (span_h - top).max(0.0));
+                items.push(Placed::Fill { rect: fill_rect, color: f });
             }
             // Its background picture, over the shading and under the text, cut off at its edges.
             if c.vmerge != VMerge::Continue

@@ -5,6 +5,42 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 15: duplicate top border fixed; Word's break objective identified (lexicographic: line count, then cost) — DONE
+
+Report: `fixes-round15.md`. One engine fix + break-objective research
+(r27): **SSIM mean 0.9691, median 0.9708, 100 pp — identical to r26
+(max |ΔSSIM| = 0.0 per page), 0 improved, 0 regressed, 1:1 alignment.**
+(1) The round-14 "duplicate top border" was the **top edge of the grey
+header shading fill**, starting on the row edge while Word starts its
+shading below the top border rect (p7: border [105.02, 105.50], shading
+from 105.51; p91: border [96.98, 97.46], shading from 97.46).
+`table.rs` `finish_table_rows` now insets the fill's top by the visible
+top border's width; r27's p7 stream shows the unshifted line at y=104.97
+gone (only the shifted rule at 105.22 and the fill top at 105.47 remain).
+§29 test `cell_shading_starts_below_the_top_border` fails without the
+fix, passes with it. SSIM-neutral at 150 dpi (a 0.48 pt move), reported
+honestly as neutral. (2) **Word's break objective identified** from the
+thesis data with a new partition extractor (`break_objective.py`,
+`census.py` — the first working one; it had to undo pdftotext's
+character-reversed Arabic, the lam-alef ligature order, dropped/misread
+letters, and footnote-word collisions): **lexicographic — (1) minimise
+line count, then (2) minimise sum 100|r|³ over full lines, last line
+free.** Evidence: census over all 90 matchable body paragraphs — line
+counts EQUAL 90, Word MORE 0; where breaks differ, Word wins on cost
+2–0 (para 275: 73.8 vs 132.4; para 236: 42.0 vs 69.1); shrink test Word
+3 lines vs DP 4. Last-line penalty refuted as the objective (p28's last
+lines are identical, 1 word, yet its breaks diverge); balance-only-the-
+last-few-lines refuted (p28: WC's last-3 0.712 beats Word's 0.908).
+**No breaker implemented this round** (synthetic validation still
+outstanding — the adversarial search was OOM-blocked by host memory
+with the Win7 VM running; the VM later died, disk/snapshot verified
+intact). **New finding:** WordCraft's PDF writer transposes adjacent
+alef/reh in the embedded text (`القرار` → `القارر`, `وإذا` → `إوذا`) —
+rendered glyphs correct, text layer wrong; worth its own round. Worst
+still: 56 (0.8432), 28 (0.9212), 57 (0.9230), 1 (0.9241), 70 (0.9369).
+**p56 still the only page below 0.90.** Next: the line-count-constrained
+DP breaker (Round 16).
+
 ## 2026-12-04 — Fixes round 14: Latin digits draw in the Latin font (p91); table borders start on the row edge (p7) — DONE
 
 Report: `fixes-round14.md`. Two engine fixes, both measured clean (r26):

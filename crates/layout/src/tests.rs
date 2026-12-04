@@ -4000,6 +4000,58 @@ fn table_horizontal_borders_start_on_the_row_edge() {
     assert!((rule_y - top - 1.5).abs() < 0.01, "top border rule at {rule_y}, first row top at {top}");
 }
 
+/// A shaded cell's fill starts below its top border, not on the row's edge
+/// (round 15): in Word's PDF the header shading starts at rowTop + border
+/// width (p7: border [105.02, 105.50], shading from 105.51; p91: border
+/// [96.98, 97.46], shading from 97.46). WordCraft started the fill on the
+/// row edge, so its top edge read as a second, unshifted top border line
+/// beside the shifted rule.
+#[test]
+fn cell_shading_starts_below_the_top_border() {
+    crate::test_fonts();
+    let fill = wordcraft_doc::props::Rgb(0xD9, 0xD9, 0xD9);
+    for top_border in [Some(Border::single(2.0)), None] {
+        let mut d = Document::from_text("before\nafter");
+        let mut t = Table::new(2, 2, 468.0);
+        if top_border.is_none() {
+            // Clear the table-level borders too: otherwise the cells fall
+            // back to the table's own 0.5 pt top border.
+            t.props.borders = Some(Borders::all(Border { style: BorderStyle::None, width: 0.0, color: None, space: 0.0 }));
+        }
+        for r in &mut t.rows {
+            for c in &mut r.cells {
+                c.props.shading = Some(fill);
+                c.props.borders = Some(Borders {
+                    top: top_border,
+                    left: Some(Border::single(0.5)),
+                    bottom: Some(Border::single(0.5)),
+                    right: Some(Border::single(0.5)),
+                    ..Borders::default()
+                });
+            }
+        }
+        d.insert_block(StoryRef::Body, &Path::top(1), wordcraft_doc::Block::Table(t)).unwrap();
+        let l = lay(&d);
+        let items = &l.pages[0].items;
+        // Each row's top edge, from its cells.
+        let row_top = |row: usize| {
+            items
+                .iter()
+                .filter_map(|i| if let Placed::Cell { rect, row: r, .. } = i { (*r == row).then_some(rect.y) } else { None })
+                .fold(f32::MAX, f32::min)
+        };
+        let fills: Vec<Rect> = items.iter().filter_map(|i| if let Placed::Fill { rect, .. } = i { Some(*rect) } else { None }).collect();
+        assert_eq!(fills.len(), 4, "top_border={top_border:?}: {fills:?}");
+        // The fill of each row starts below that row's top border (or on the
+        // row's edge when there is no top border).
+        let inset = top_border.map_or(0.0, |b| b.width);
+        for (i, f) in fills.iter().enumerate() {
+            let top = row_top(i / 2);
+            assert!((f.y - top - inset).abs() < 0.01, "fill {i} at {}, row top {top}, expected inset {inset}", f.y);
+        }
+    }
+}
+
 /// A row with `w:gridBefore` starts at the grid column after the skipped ones, not at the first.
 #[test]
 fn grid_before_row_starts_after_skipped_columns() {
