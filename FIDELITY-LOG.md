@@ -5,6 +5,33 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 12: p56 shrink measured, kashida fixed, breaker cost calibrated — DONE (biggest SSIM jump yet)
+
+Report: `fixes-round12.md`. WordCraft still renders the SM thesis at
+**100 pp vs Word's 100 pp (SSIM mean 0.9657, median 0.9682, r23
+release)** — up from round 11 (0.9492). **99 of 100 pages ≥ 0.90 SSIM**;
+**ZERO regressions — not one page went down**. Worst pages now: 56 (0.8432),
+91 (0.9166), 7 (0.9172), 28 (0.9212), 57 (0.9230). Only p56 is below 0.90.
+**Word's shrink, measured (fragment-safe):** 748 justified body lines,
+218 (29%) shrunk; overrun max 19.1 pt, median 6.2 pt; spaces_ratio max
+0.241 — the 0.25 spaces cap is confirmed. **Round 10's 23.2 pt figure is
+REFUTED** (p13 recomputed: 15.4 pt — the old figure counted pdftotext
+fragments as words). **Kashida, FIXED:** WC's words were systematically
+wider than Word's on loose lines (+33.1 pt on one 10-word line) because
+`justify_line` gave slack to kashida first while Word stretches the spaces;
+the fix gives all slack to the spaces (`kashida.rs` kept for eligibility).
+p49 +0.051, p58 +0.045, p54 +0.044 — but **p56 only 0.8398 → 0.8432**: the
+«وتأتي» break divergence remains. **Breaker calibration (p56-only):**
+Word's partition beats WC's on both sum 100|r|³ (58.3 vs 121.5) and minimax
+(0.634 vs 0.823); a per-line shrink cap is definitively ruled out (p13
+accepts ratio 0.936). The DP was NOT re-implemented this round (no code
+remnants — must be rewritten from the round-11 design); re-attempting it
+now that kashida is fixed is Round 13's work.
+Checks: fmt clean, clippy clean, layout tests 916 passed / 3 pre-existing
+failures / 2 ignored (new kashida test passes with the fix, fails without
+it). Fonts were wiped by a host replacement mid-round and reinstalled
+before measuring. Reference md5s unchanged.
+
 ## 2026-12-04 — Fixes round 11: p22 recovered, p7/p100 fixed, p56 attempted and reverted — DONE (best round yet)
 
 Report: `fixes-round11.md`. WordCraft still renders the SM thesis at

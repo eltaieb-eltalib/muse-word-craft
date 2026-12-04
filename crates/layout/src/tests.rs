@@ -14470,6 +14470,73 @@ fn latin_text_in_a_right_to_left_run_uses_the_latin_font_for_its_line_height() {
     assert!((height(1) - height(0)).abs() < 0.5, "p-value row {} vs Arabic row {}", height(1), height(0));
 }
 
+/// Justified Arabic lines stretch their spaces, never their words: Word
+/// 2013 does not use the tatweel (kashida) to justify a line in this
+/// thesis — its reference PDF carries only 2 tatweels in the whole
+/// document, both source text, and its inter-word gaps carry all the
+/// slack (round 2). WordCraft used to give the slack to kashida first,
+/// which made its words wider than Word's on every loose line — up to
+/// 6.6 pt on one word, 33 pt on one line (round 12, p55 y=151.5) — while
+/// Word stretches the spaces. (Round 12: kashida removed from
+/// justification; the spaces take all the slack.)
+#[test]
+fn justified_arabic_lines_stretch_spaces_not_words() {
+    crate::test_fonts();
+    // Simplified Arabic, installed on the system (round 1); skip if absent.
+    let Ok(data) = std::fs::read("/usr/share/fonts/truetype/simplified-arabic/simpo.ttf") else {
+        eprintln!("skipped: Simplified Arabic not installed");
+        return;
+    };
+    wordcraft_fonts::FontDb::global().add_font(data);
+    use wordcraft_doc::props::{Align, CharProps};
+    let text = "المستهلك التواصل التسويق المنتج القرار الشرائي المستهلك التواصل التسويق المنتج القرار الشرائي";
+    let chr = CharProps {
+        size: Some(16.0),
+        font: Some("Simplified Arabic".into()),
+        font_cs: Some("Simplified Arabic".into()),
+        rtl: Some(true),
+        ..Default::default()
+    };
+    let render = |align: Align| {
+        let mut d = Document::new();
+        let mut p = wordcraft_doc::Paragraph::with_text(text, chr.clone());
+        p.props.align = Some(align);
+        p.props.indent_right = Some(200.0); // narrow column -> a loose first line
+        d.body = vec![wordcraft_doc::para_block(p)];
+        let l = lay(&d);
+        l.pages[0].items.iter().find_map(|it| if let Placed::Lines { para, .. } = it { Some(para.clone()) } else { None }).unwrap()
+    };
+    let just = render(Align::Justify);
+    let left = render(Align::Left);
+    assert!(just.lines.len() > 1 && left.lines.len() > 1, "paragraph wraps");
+    // The first lines hold the same words in both renders (a loose line
+    // breaks the same way justified as left-aligned).
+    let first_text = |para: &ParaLayout| {
+        let l = &para.lines[0];
+        text[l.start..l.stop].trim().to_string()
+    };
+    assert_eq!(first_text(&just), first_text(&left), "first lines differ");
+    // No kashida recorded on any justified line.
+    for (i, l) in just.lines.iter().enumerate() {
+        assert!(l.kashida.is_empty(), "line {i} carries kashida {:?}", l.kashida);
+    }
+    // The first word keeps its natural width when justified: the spaces,
+    // not the word, take the slack.
+    let w = "المستهلك".len();
+    let just_w = (just.x_of(0, 0).unwrap() - just.x_of(0, w).unwrap()).abs();
+    let left_w = (left.x_of(0, 0).unwrap() - left.x_of(0, w).unwrap()).abs();
+    assert!((just_w - left_w).abs() < 0.5, "first word justified {just_w} vs left {left_w}");
+    // And the first line really is stretched when justified (its content
+    // spans the full line, wider than the left-aligned line's natural
+    // width), so the test is not vacuous: there is slack, and the spaces
+    // took it.
+    let span_w = |para: &ParaLayout| {
+        let end = text[..para.lines[0].stop].trim_end().len();
+        para.x_spans(0, 0, end).iter().map(|(a, b)| (b - a).abs()).sum::<f32>()
+    };
+    assert!(span_w(&just) > span_w(&left) + 1.0, "justified line is not stretched");
+}
+
 /// A centred fixed-layout table with no explicit width floors every column at an equal share
 /// of the available width, as Word does: a column narrower than `avail / ncols` is widened to
 /// the share, and a wider one keeps its grid width. (Round 9: the thesis's auto-width tables

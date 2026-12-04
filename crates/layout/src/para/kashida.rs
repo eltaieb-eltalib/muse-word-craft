@@ -1,18 +1,19 @@
-//! Kashida (tatweel) justification for Arabic text.
+//! Kashida (tatweel) eligibility for Arabic text.
 //!
-//! Word justifies Arabic by elongating words with the tatweel (U+0640) as
-//! well as widening spaces; this module is the eligibility side of that:
-//! where a tatweel may be inserted, and how much slack it may take.
-//! The rendering side (drawing the stretched tatweel) lives in
-//! `display/lines.rs`, which emits the tatweel as a `Draw::Glyphs` item
-//! with `x_scale`.
+//! Where a tatweel may be inserted, if justification ever elongates words:
+//! at a cluster boundary only when the letter before it joins forward and
+//! the letter after it joins backward (UAX #9 joining types). It must
+//! never split a joining word at a place where the letters do not join,
+//! and never inside a non-joining sequence (digits, Latin, punctuation).
+//! Combining marks (tashkeel) are transparent: the base letter on either
+//! side decides.
 //!
-//! A tatweel may be inserted at a cluster boundary only when the letter
-//! before it joins forward and the letter after it joins backward (UAX #9
-//! joining types). It must never split a joining word at a place where the
-//! letters do not join, and never inside a non-joining sequence (digits,
-//! Latin, punctuation). Combining marks (tashkeel) are transparent: the
-//! base letter on either side decides.
+//! Measured (rounds 2 and 12): Word 2013 does NOT elongate tatweels in
+//! this thesis — it stretches the inter-word spaces instead — so
+//! justification currently gives all slack to the spaces and never
+//! elongates a word. This module keeps the eligibility logic (and its
+//! tests) for documents where kashida justification is wanted. The
+//! former per-tatweel cap was 1 em of the run's font size.
 
 use super::model::{ClKind, Cluster};
 
@@ -138,11 +139,6 @@ pub fn kashida_after_flags(text: &str, clusters: &[Cluster]) -> Vec<bool> {
     }
     flags
 }
-
-/// How far one tatweel may stretch, as a multiple of its run's font size
-/// (1 em). Word's kashida elongations are bounded; beyond this the slack
-/// goes to the spaces instead.
-pub const MAX_KASHIDA_PER_EM: f32 = 1.0;
 
 #[cfg(test)]
 mod tests {

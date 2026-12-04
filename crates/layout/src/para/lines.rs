@@ -839,12 +839,19 @@ fn content_end(pl: &ParaLayout, sc: &Scan, c1: usize) -> f32 {
 /// Stretch the line to its right edge: its spaces widen by `slack` between them, or all its
 /// clusters by an equal share when `distribute` (or there are no spaces).
 ///
-/// Arabic justified text also elongates with the tatweel (kashida): the slack is first given to
-/// the line's kashida positions (a tatweel between two joining letters, up to
-/// [`kashida::MAX_KASHIDA_PER_EM`] of the run's size each), and only the rest to the spaces, so
-/// the spaces stay near their natural width as in Word. Returns the kashida elongations as
-/// (cluster index after which the tatweel is drawn, width in points); the caller stores them on
-/// the line for the display to draw.
+/// Justification of a line: the slack goes to the line's spaces, as in
+/// Word 2013. Word does NOT elongate Arabic words with the tatweel
+/// (kashida) to justify a line in this document: the Word 2013 reference
+/// PDF carries only 2 tatweels in the whole thesis, both source text, and
+/// its inter-word gaps carry all the slack (round 2). Giving the slack to
+/// kashida first (as this function used to) makes WordCraft's words wider
+/// than Word's on every loose line — up to 6.6 pt on one word, 33 pt on
+/// one line (round 12, p55 y=151.5) — while Word stretches the spaces.
+/// The kashida eligibility module (`kashida.rs`) is kept for the day a
+/// document that does use kashida is measured; it is simply not applied
+/// here. Returns the kashida elongations (always empty now) as
+/// (cluster index after which the tatweel is drawn, width in points); the
+/// caller stores them on the line for the display to draw.
 fn justify_line(
     pl: &ParaLayout,
     xs: &mut [f32],
@@ -867,21 +874,11 @@ fn justify_line(
     let spaces: Vec<usize> = (text_from..c1)
         .filter(|k| pl.clusters.get(*k).is_some_and(|c| c.kind == ClKind::Space) && xs.get(k - c0).copied().unwrap_or(f32::MAX) < content_end - 0.01)
         .collect();
-    // Kashida positions inside the content: a tatweel may follow cluster `k` (between `k` and
-    // `k + 1`), capped by the run's size. The boundary cluster itself must be content, as for
-    // spaces, so no tatweel is drawn in trailing whitespace.
-    let kashida_caps: Vec<(usize, f32)> = if distribute {
-        Vec::new()
-    } else {
-        (text_from..c1.saturating_sub(1))
-            .filter(|k| pl.kashida_after.get(*k).copied().unwrap_or(false) && xs.get(k - c0).copied().unwrap_or(f32::MAX) < content_end - 0.01)
-            .map(|k| {
-                let size = pl.clusters.get(k).and_then(|c| pl.styles.get(c.style as usize)).map(|st| st.size).unwrap_or(0.0);
-                (k, (super::kashida::MAX_KASHIDA_PER_EM * size).max(0.0))
-            })
-            .filter(|(_, cap)| *cap > 0.0)
-            .collect()
-    };
+    // No kashida: Word 2013 justifies Arabic by stretching the spaces,
+    // never by elongating words with the tatweel (see the fn docstring).
+    // With no kashida positions this is exactly the old behaviour: all of
+    // the slack to the spaces.
+    let kashida_caps: Vec<(usize, f32)> = Vec::new();
     if distribute || (spaces.is_empty() && kashida_caps.is_empty()) {
         // Distributed across the gaps between the first and last characters: spaces hanging at
         // the line's end take none, so the last character reaches the margin.
@@ -896,26 +893,12 @@ fn justify_line(
         }
         return Vec::new();
     }
-    // Kashida first (up to its caps), the rest to the spaces. With no kashida positions this is
-    // exactly the old behaviour: all of the slack to the spaces.
-    let capacity: f32 = kashida_caps.iter().map(|(_, cap)| cap).sum();
-    let mut kashida_widths: Vec<(usize, f32)> = Vec::new();
-    let mut kashida_used = 0.0;
-    if !kashida_caps.is_empty() {
-        let per = (slack.min(capacity)) / kashida_caps.len() as f32;
-        for (k, cap) in &kashida_caps {
-            let w = per.min(*cap);
-            if w > 0.0 {
-                kashida_widths.push((*k, w));
-                kashida_used += w;
-            }
-        }
-    }
-    let space_total = slack - kashida_used;
+    // All of the slack to the spaces (no kashida — see above).
+    let kashida_widths: Vec<(usize, f32)> = Vec::new();
+    let space_total = slack;
     let per_space = if spaces.is_empty() { 0.0 } else { space_total / spaces.len() as f32 };
     let mut add = 0.0;
     let mut si = 0;
-    let mut ki = 0;
     for k in text_from..c1 {
         if let Some(v) = xs.get_mut(k - c0) {
             *v += add;
@@ -924,15 +907,11 @@ fn justify_line(
             add += per_space;
             si += 1;
         }
-        if kashida_widths.get(ki).is_some_and(|(kk, _)| *kk == k) {
-            add += kashida_widths[ki].1;
-            ki += 1;
-        }
     }
     if let Some(v) = xs.last_mut() {
         *v += add;
     }
-    // No spaces: any slack left over after the kashida caps stays undistributed, as before
+    // No spaces: the slack stays undistributed, as before
     // (a line of one word is not letter-spaced to the margin).
     kashida_widths
 }
