@@ -1152,6 +1152,10 @@ impl Scan {
         if pl.hyph_after.binary_search(&(j as u32)).is_err() {
             self.last_break = Some(j);
             self.last_plain = Some((j, self.x));
+            // Where the word now starting begins: after a space, at the space's start, so
+            // the word's own width is measured with its preceding space (justify.rs, the
+            // shrink test). (Round 17 tried the word alone here: it fixes no thesis line
+            // and breaks the shrink test, so it stays reverted.)
             self.word_from = if c.kind == ClKind::Space { self.x - c.adv } else { self.x };
         } else if self.hyph_ok
             && !pl.clusters.get(j + 1).is_some_and(|n| n.kind == ClKind::Text && n.g1 <= n.g0)

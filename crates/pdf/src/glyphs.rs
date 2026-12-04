@@ -101,15 +101,29 @@ pub(crate) fn visual_order(
             _ => groups.push((*x, vec![i])),
         }
     }
-    // Clusters at the same x go in text order, reversed when right to left: some fonts draw
-    // lam-alef as a lam and a zero-width alef at one x, and a right-to-left run whose ranges
-    // don't decrease loses its reading order (#2310). Stable for glyphs sharing their text.
-    let tie = |idx: &[usize]| -> i64 {
-        let Some(r) = idx.first().and_then(|&g| clusters.get(g)) else { return 0 };
-        let start = i64::try_from(r.start).unwrap_or(i64::MAX);
-        if text.get(r.clone()).is_some_and(|t| t.chars().any(wordcraft_fonts::is_rtl)) { -start } else { start }
-    };
-    groups.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| tie(&a.1).cmp(&tie(&b.1))));
+    // Round 17: a run of only right-to-left text is written with its clusters in the reverse
+    // of their logical order. Sorting clusters by their leftmost x inverts adjacent
+    // non-joining letters whose origins overlap — the shaper offsets the second letter
+    // rightwards, so its origin sits right of the first letter's although it belongs to its
+    // left (القرار: the alef at x 526.46 sorts after the reh at 526.01) — and the extracted
+    // text comes out with the pair swapped (القرار -> القارر). The logical order is the
+    // ground truth for a single-direction run; x is only needed to interleave runs of
+    // opposite direction. Clusters themselves (a letter and its marks, a lam-alef) stay
+    // together and keep their within-cluster order.
+    let pure_rtl = !text.is_empty() && text.chars().any(wordcraft_fonts::is_rtl) && !text.chars().any(|c| c.is_ascii_alphanumeric());
+    if pure_rtl {
+        groups.reverse();
+    } else {
+        // Clusters at the same x go in text order, reversed when right to left: some fonts draw
+        // lam-alef as a lam and a zero-width alef at one x, and a right-to-left run whose ranges
+        // don't decrease loses its reading order (#2310). Stable for glyphs sharing their text.
+        let tie = |idx: &[usize]| -> i64 {
+            let Some(r) = idx.first().and_then(|&g| clusters.get(g)) else { return 0 };
+            let start = i64::try_from(r.start).unwrap_or(i64::MAX);
+            if text.get(r.clone()).is_some_and(|t| t.chars().any(wordcraft_fonts::is_rtl)) { -start } else { start }
+        };
+        groups.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| tie(&a.1).cmp(&tie(&b.1))));
+    }
     groups
         .into_iter()
         .flat_map(|(_, mut idx)| {

@@ -5,6 +5,34 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 17: alef/reh text-layer transposition FIXED; local shrink rule REFUTED — DONE
+
+Report: `fixes-round17.md`. **Task 2 FIXED, Task 1 CLOSED as a negative result.**
+**Task 2 — the PDF text-layer alef/reh transposition is fixed.** Root cause, measured
+with a debug dump of the «القرار» run: `visual_order` sorted clusters by origin x, and
+the shaper offsets the alef rightwards, so its origin (526.46) sorts after the reh's
+(526.01) although it belongs to its left — the pair came out swapped (القرار →
+القارر). Fix (`crates/pdf/src/glyphs.rs`): a run of only right-to-left text is written
+with its clusters in the reverse of their logical order; clusters (a letter and its
+marks, a lam-alef) stay together and keep their within-cluster order. The first
+attempt (reverse the flat glyph list) was measured and rejected — it split lam-alef
+ligatures and misplaced vowel marks (3 pdf tests failed). §29 test
+`rtl_nonjoining_alef_extracts_in_logical_order` added (failed before, passes after).
+Thesis re-render r31: `pdftotext` returns **القرار 110, القارر 0** (r27: 0 / 110);
+مراحل 25, مارحل 0. **SSIM-neutral: mean 0.9691, median 0.9708, min 0.8432 — identical
+to r27 on all 100 pages (0 pages with |ΔSSIM| > 0.0005), 100 pp, 0 regressions.**
+`cargo test -p wordcraft-pdf --lib`: 105 passed, 0 failed. **Task 1 — no local rule
+fixes p56/p28/p57.** Hypothesis (a) refuted by measurement (`shrink_populations.py`):
+342 kept lines vs 2 early lines, and the early shrink ratios (−0.762, −0.676) sit
+inside the kept range (−1.444..−0.001) — no threshold separates them; Word keeps lines
+shrunk to 3.25 pt gaps but breaks early from lines at 4.11–4.22 pt gaps. Hypothesis (b)
+as a room-formula change refuted: the word-alone variant (B) breaks the pinned shrink
+test (`'nn': overrun 5.41 of 5.51 allowed` — the test measures Word for Mac: 0.355 of
+space+word), so it was reverted; the layout engine is byte-identical to round 16 (only
+a comment remains). Layout suite back to baseline 919 passed / 3 pre-existing
+failures. p56 (0.8432) remains the ONLY page below 0.90. Next step: instrument the
+greedy breaker to log the exact fit-test numbers at para 275 L6 / para 236 L8.
+
 ## 2026-12-04 — Fixes round 16: line-count-constrained DP breaker implemented, measured, REVERTED — DONE
 
 Report: `fixes-round16.md`. **Engine unchanged from round 15** (the DP

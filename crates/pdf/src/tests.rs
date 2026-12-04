@@ -2455,6 +2455,22 @@ fn right_to_left_text_extracts_in_logical_order() {
     }
 }
 
+/// Right-to-left words with a non-joining letter followed by alef (reh+alef, waw+alef)
+/// extract intact: sorting the run's glyphs by origin x inverted the pair — the shaper
+/// offsets the alef rightwards, so its origin sits right of the reh's although it belongs
+/// to its left — and the text came back with the pair swapped (القرار -> القارر). A
+/// single-direction right-to-left run is now written in the reverse of its logical order.
+#[test]
+fn rtl_nonjoining_alef_extracts_in_logical_order() {
+    let mut d = Document::from_text("القرار مراحل وإذا إدراك");
+    let at = wordcraft_doc::Pos::body(0, 0);
+    d.format_paragraphs(&at, &at, &|p: &mut wordcraft_doc::ParaProps| p.bidi = Some(true)).unwrap();
+    let words = viewer_words(&export(&d, &PdfOptions::default()).unwrap());
+    for w in ["القرار", "مراحل", "وإذا", "إدراك"] {
+        assert!(words.iter().any(|x| x == w), "{w:?} not extracted intact from {words:?}");
+    }
+}
+
 /// Every glyph's outline on the page, as a rounded bounding box in page space (sorted): what the
 /// page looks like, whatever order the glyphs were written in.
 fn glyph_boxes(bytes: &[u8]) -> Vec<[i64; 4]> {
