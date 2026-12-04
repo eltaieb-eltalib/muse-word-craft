@@ -65,6 +65,46 @@ Regular face is installed here; Word's reference PDF also embeds a real
 `Simplified Arabic,Bold`, which WordCraft synthesises from Regular
 (`synth_bold`) — a genuine bold face is a known follow-up.
 
+## System fonts prerequisite (Carlito — Calibri's metric twin)
+
+The same substitution problem hits the **Latin** text. The document's
+`Normal` style requests **Calibri** (ascii/hAnsi), which the footnote
+(`FootnoteText`, 10 pt) and every Latin run in the body inherit. Neither
+Calibri nor its metric-compatible twin **Carlito** is installed on a
+stock host, so WordCraft falls back to Liberation Sans (Arial metrics),
+which is **~12% wider** than Calibri (measured on the SM thesis p22
+footnote 2: `Consumer` 41.4 pt in Word vs 46.1 pt in WordCraft,
+`Purchase` 37.0 vs 42.2, `Decisions` 38.2 vs 43.3). The wider font makes
+footnote 2 take **3 lines instead of Word's 2**, the footnote area grows
+by a line, the body area shrinks, and a body line spills to the next page
+(Round 10: p22 loses its 13th body line, all of p23 shifts down one line,
+p23 SSIM 0.8399). Carlito is OFL-licensed (free, Google Fonts), so it can
+be installed on the host like Simplified Arabic — it is **not** bundled
+into the repo (AGENTS.md §25: fonts belong in craft-fonts):
+
+```sh
+# Carlito (OFL, metric-compatible with Calibri), from google/fonts:
+# https://github.com/google/fonts/raw/main/ofl/carlito/Carlito-{Regular,Bold,Italic,BoldItalic}.ttf
+# Keep copies in ~/workspace/fonts/carlito/ (survives a VM replacement);
+# /usr/share/fonts is wiped by a replacement, so re-copy + fc-cache after one.
+sudo mkdir -p /usr/share/fonts/truetype/carlito
+sudo cp ~/workspace/fonts/carlito/Carlito-*.ttf /usr/share/fonts/truetype/carlito/
+sudo fc-cache
+fc-list | grep -i carlito        # must show all four faces
+fc-match "Calibri"               # must print: Carlito-Regular.ttf: "Carlito" "Regular"
+```
+
+Verified 2026-12-04 (Round 10): with Carlito installed the footnote
+Latin word widths match Word to **±0.1 pt** (`Purchase` 37.0 → 37.1,
+`Decisions` 38.2 → 38.3, `Brand` 24.2 → 24.2), footnote 2 is back to
+2 lines like Word, and p23 improves (0.8399 → 0.8644). Note: installing
+Carlito also perturbs pagination elsewhere (a razor-thin footnote-height
+threshold on p21 loses a body line there, regressing p22 0.8977 →
+0.8284); the net SSIM is essentially unchanged (0.9437 → 0.9431). The
+footnote-height / `notes_limit` sensitivity is the Round 11 target.
+Like Simplified Arabic, verify Carlito is present (`fc-list | grep -i
+carlito`) before measuring — a host replacement wipes it.
+
 ## Run (headless CLI)
 ```sh
 ./target/release/wordcraft-cli --help

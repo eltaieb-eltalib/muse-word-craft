@@ -5,6 +5,59 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 10: p56 drift + p23 shift — MIXED (p23 improved, p56 root-caused, p22 regressed)
+
+Report: `fixes-round10.md`. WordCraft still renders the SM thesis at
+**100 pp vs Word's 100 pp (SSIM mean 0.9431, median 0.9432, r16)** —
+essentially unchanged from round 9 (0.9437). **p23 improves 0.8399 →
+0.8644** and p83 0.9625 → 0.9703; **p22 regresses 0.8977 → 0.8284**
+and p85 0.9774 → 0.9704; 95 of 100 pages ≥ 0.90 SSIM (unchanged).
+**p23 root cause — Calibri substituted by Liberation Sans in the
+footnotes (fixed as a host prerequisite):** the footnote Latin text is
+Calibri 10 pt, but neither Calibri nor its metric twin Carlito is
+installed, so WordCraft used Liberation Sans, ~12% wider (`Consumer`
+41.4 → 46.1 pt), making footnote 2 take 3 lines instead of Word's 2,
+growing the footnote area and spilling p22's 13th body line to p23.
+Installing **Carlito** (OFL, google/fonts) makes the footnote widths
+match Word to ±0.1 pt and footnote 2 is back to 2 lines (see SETUP.md).
+**p56 root cause — greedy vs total-fit line breaking (NOT fixed):** the
+compat-15 shrink gate packs an extra word onto 7 lines of para 275
+(probe proof: compat 14 breaks before «وتأتي» like Word, compat 15
+fits it like WordCraft). A first fix disabling the shrink for RTL was
+measured, **proven wrong and reverted** (101 pp, SSIM 0.8703): Word
+*does* shrink in RTL (219 of 671 body lines). No per-line gate can
+reproduce Word — p56 rejects a 10.9 pt overrun while p13 accepts a
+23.2 pt one, with identical paragraph properties — so Word optimises
+the whole paragraph and WordCraft needs a total-fit breaker (Round 11).
+**p22 regression** is a pagination cascade: Carlito moves a razor-thin
+`notes_limit` threshold on p21 (12 body lines instead of 13), and the
+spill shifts p22. Worst pages now: 22 (0.8284), 56 (0.8398), 23 (0.8644).
+No code change in this round (the shrink-disable fix was reverted).
+
+## 2026-12-04 — Fixes round 9: centred fixed auto-width tables floor columns at an equal share — DONE
+
+Report: `fixes-round9.md`. WordCraft still renders the SM thesis at **100 pp
+vs Word's 100 pp (SSIM mean 0.9437, median 0.9434, r15)** — up from round 8
+(0.9376). **11 pages improved >0.005, 0 pages regressed; 95 of 100 pages ≥
+0.90 SSIM** (was 90). **p91 0.8533 → 0.9161, p89 0.8316 → 0.9286, p87
+0.8368 → 0.9346, p88 0.8395 → 0.9375**; p86 0.8435 → 0.9349, p84 0.9083 →
+0.9480, p82 0.9101 → 0.9413, p90 0.9199 → 0.9480, p93 0.9353 → 0.9627. p92
+unchanged at 0.9417 (round-8 fix holds); p56/p23 unchanged (0.8398/0.8399).
+**The "5 pt baseline offset" was DISPROVEN:** pixel ink on p91 is identical
+in Word and WordCraft r14 to the pixel and the baselines coincide exactly
+(538.91 pt in both) — it was a `pdftotext -bbox` measurement artifact
+(poppler reports a word's bbox as baseline ± the font's declared
+ascent/descent: Simplified Arabic 12.98 pt vs Liberation Sans 8.01 pt).
+**The real cause:** Word renders auto-width fixed-layout tables **wider
+than their grid**; WordCraft rendered them at grid width. Rule, validated
+exactly on 5 tables: **columnWidth[i] = max(gridCol[i], 468 / nCols)** —
+e.g. grid [141.75, 85.05, 113.4] renders [156, 156, 156]. Scoped to
+**centred tables with no explicit width and no percentage cell widths**
+(the first version floored every fixed auto-width table and broke 5
+existing tests). Suite 912 passed, 3 failed (same 3 pre-existing
+hyphenation/proofing failures). Grey shading was never missing — the diff
+was table width (p91 grey header extent now identical: 37.0–574.6 pt).
+
 ## 2026-12-04 — Fixes round 8: line-height-only fix for Word 92 — DONE
 
 Report: `fixes-round8.md`. WordCraft still renders the SM thesis at **100 pp
