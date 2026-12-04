@@ -1,0 +1,288 @@
+{
+ "space": 5.078125,
+ "column": 468.0,
+ "step_pt": 0.05,
+ "nsteps": 64,
+ "blocks": [
+  {
+   "kind": "cal",
+   "label": "C01",
+   "word": "المنتج",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C02",
+   "word": "المدرسة",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C03",
+   "word": "الجامعة",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C04",
+   "word": "الكتاب",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C05",
+   "word": "البيت",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C06",
+   "word": "المدينة",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C07",
+   "word": "الدولة",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C08",
+   "word": "الشركة",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C09",
+   "word": "السوق",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C10",
+   "word": "المتجر",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C11",
+   "word": "الفندق",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C12",
+   "word": "المطعم",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C13",
+   "word": "النهر",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C14",
+   "word": "البحر",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C15",
+   "word": "الجبل",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C16",
+   "word": "الشمس",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C17",
+   "word": "القمر",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C18",
+   "word": "الليل",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C19",
+   "word": "النهار",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C20",
+   "word": "الصباح",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C21",
+   "word": "المساء",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C22",
+   "word": "اليوم",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C23",
+   "word": "الشهر",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C24",
+   "word": "السنة",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C25",
+   "word": "الزمن",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C26",
+   "word": "اللغة",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C27",
+   "word": "الأدب",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C28",
+   "word": "الشعر",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C29",
+   "word": "القصة",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C30",
+   "word": "الهاتف",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C31",
+   "word": "السيارة",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C32",
+   "word": "القطار",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C33",
+   "word": "المنتجات",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C34",
+   "word": "الإنتاج",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C35",
+   "word": "التطوير",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C36",
+   "word": "التعليم",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C37",
+   "word": "الخدمات",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C38",
+   "word": "الإدارة",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C39",
+   "word": "المبيعات",
+   "word_arg_host": null,
+   "reps": 12
+  },
+  {
+   "kind": "cal",
+   "label": "C40",
+   "word": "العملاء",
+   "word_arg_host": null,
+   "reps": 12
+  }
+ ]
+}

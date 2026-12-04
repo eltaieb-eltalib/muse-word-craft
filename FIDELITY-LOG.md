@@ -5,6 +5,33 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 20: the per-word shrink cap depends on the space count — measured, implemented, and REVERTED
+
+Report: `fixes-round20.md`. **Engine unchanged (reverted to r33)** — the n-dependent cap
+was implemented, measured, and reverted because it trades one worst page for another.
+**Finding (proven in Word 2013): the shrink cap depends on the number of spaces on the
+line, not on the word and not on the host-minus-Word advance gap.** Synthetic probes in
+Word 2013 in the Win7 VM (8 combos, 64-step 1-twip sweeps, 16 pt Simplified Arabic; 40 new
+host word_args measured to fill the tuning gaps): «وتأتي» f = 0.3520 (n=13) → 0.3503 (n=14)
+→ 0.3439 (n=22) → 0.3426 (n=29); «التسويق» 0.3515 (n=13) → 0.3451 (n=20) → 0.3434 (n=23);
+«التي» 0.3430 at n=22 (was 0.3493 at n=14 in Round 19 — the outlier was the low space
+count, not the word). At fixed n, different words give the same cap (n=13: وتأتي 0.3520 vs
+التسويق 0.3515). δ_line is refuted: the largest-δ lines (ما δ=1.487, في δ=1.194) measure
+the lowest caps (0.3426, 0.3434), the opposite of a δ-driven cap. Least squares over the 16
+synthetic points: **cap = 0.3338 + 0.2270 / n_spaces (RMS 0.0007)**. Implemented as
+`word_overrun_cap(n)` in `justify.rs` + a `space_n` counter in the line builder; the 9
+pinning `room` computations in `tests.rs` updated. Validation r34 (100 pp): **p61 FIXED
+0.8497 → 0.9653 (+0.1156)** and p50 +0.0175, but **p56 REGRESSED 0.9708 → 0.8432 (−0.1276)**
+and p57 −0.0438; mean 0.9706 → 0.9702 (−0.0004), worst page 0.8497 → 0.8432. Both thesis
+lines sit at n=13, and the cap there must fall in the 0.0009-wide window [0.3504, 0.3513)
+to fix both — narrower than the sweep granularity — so a pure function of n, fitted to
+synthetic data, cannot reliably land inside it. **Reverted; shipped engine is r33
+(constant 0.344).** Next: find what else distinguishes the p56 line from the p61 line at
+the same n=13, or pin f(13) finer than the 1-twip sweep allows. Layout suite 919 passed /
+3 pre-existing hyphenation failures (verified identical on the clean tree); fmt/clippy/
+layers clean; reference md5s unchanged. VM shut down cleanly via QMP; disk + snapshot
+intact.
+
 ## 2026-12-04 — Fixes round 19: Word 2013's shrink cap is 0.344, not 0.355 — p56/p28/p57 FIXED, p61 regressed — DONE
 
 Report: `fixes-round19.md`. **Engine changed: one constant** — `MAX_WORD_OVERRUN`
