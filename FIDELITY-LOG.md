@@ -5,6 +5,44 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 16: line-count-constrained DP breaker implemented, measured, REVERTED — DONE
+
+Report: `fixes-round16.md`. **Engine unchanged from round 15** (the DP
+was implemented, measured twice and reverted; `lines.rs`/`tests.rs`
+identical to round-15 HEAD `29270f7`). (1) **r28 — symmetric cost**
+(round 15's objective as written: minimise lines, then sum 100|r|³):
+**p56 FIXED 0.8432 → 0.9072** (DP breaks before «وتأتي», matching Word),
+but **63 of 100 pages regressed**, SSIM mean 0.9691 → 0.9229, pages
+≥0.90 fell 99 → 60, median |dx| 0.13 → 0.58 pt; p28 0.9212 → 0.9075,
+p57 0.9230 → 0.8594. The regressions are changed breaks WITHIN the same
+line count in body paragraphs where greedy already matched Word — the
+round-15 census only proved Word wins on cost in the 2 divergent
+paragraphs, not that the DP's cost-minimising partition equals Word's on
+the other 88. (2) **r29 — shrink-only cost** (stretch free, only shrink
+priced): WORSE — **101 pages**, SSIM aligned mean 0.8981, pages ≥0.90
+fell to 49, bbox median |dx| 3.40 pt. With stretch free the DP has no
+signal for stretch lines and the tie-break does not reproduce greedy.
+(3) **r30 — reverted: 100 pp, byte-identical to r27** (md5
+`405c415705cbc0f62e862a2528bfe316`), SSIM 0.9691 restored; layout suite
+back to baseline 919 passed / 3 pre-existing failed. **Conclusion: the
+round-15 lexicographic objective does NOT reproduce Word's breaks as a
+global objective** — Word is not a global minimiser of sum 100|r|³.
+Next hypotheses: a local shrink-avoidance rule in the greedy scanner
+(severe-shrink threshold), or a fit-test difference of a fraction of a
+point (para 275's «وتأتي» overrun 11.2 pt vs room ~11.36 pt is a 0.16 pt
+margin). Also found and fixed in the reverted code: a single-word
+loophole (no-spaces line cost 0 → manufactured 1-word lines) and the
+bidi scoping the Latin/CJK tests forced (the objective does not
+reproduce Word's Latin shrink-test behaviour — DP picked [12,12,12]
+over Word's [13,13,10]). §29 test
+`justified_rtl_paragraph_breaks_by_total_fit_not_greedily` added and
+removed with the feature (it guards DP behaviour; listed per §32).
+Mid-round a host VM replacement wiped `/usr/share/fonts` (first r29
+render 110 pp on fallback fonts); fonts reinstalled from
+`~/workspace/fonts/` and the render redone. Worst still: 56 (0.8432),
+28 (0.9212), 57 (0.9230), 1 (0.9241), 70 (0.9369) — unchanged from
+round 15.
+
 ## 2026-12-04 — Fixes round 15: duplicate top border fixed; Word's break objective identified (lexicographic: line count, then cost) — DONE
 
 Report: `fixes-round15.md`. One engine fix + break-objective research
