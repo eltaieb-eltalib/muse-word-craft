@@ -5,6 +5,46 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 18: greedy-breaker fit-test numbers measured — both candidates REFUTED, no fix — DONE
+
+Report: `fixes-round18.md`. **Negative result — engine unchanged** (the
+temporary probe was removed; `lines.rs`/`para.rs`/`paragraph.rs` reverted to
+round-17 HEAD). A `WC_FIT_LOG=1`-gated probe logged the breaker's exact
+fit-test numbers (x, advance, auto_space_after, kern, word_from, space_w,
+shrink, right_edge, lhs, rhs, margin, word_arg, overrun) for every
+shrink-assisted fit and wrap: 7822 lines (1184 PARA / 2967 LINE / 3671 FIT).
+**Para 275 L6** (log para 1160, «وتأتي» cluster «ي»): x=469.7500,
+advance=9.4141, asa=0, **kern=+0.0000**, word_from=447.4062,
+space_w=66.0156, shrink=11.2740 (word cap binds: 0.355×word=11.2740 <
+0.25×S=16.5039), lhs=479.1641, rhs=479.2840, **margin=+0.1200**,
+word_arg=31.7578, overrun=11.1641, fits=True. **Para 236 L8** (log para 1122,
+«معها،» cluster «،»): x=474.5156, advance=5.1016, asa=0, **kern=+0.0000**,
+word_from=446.8516, space_w=60.9375, shrink=11.6318 (word cap binds:
+11.6318 < 15.2344), lhs=479.6172, rhs=479.6418, **margin=+0.0246**,
+word_arg=32.7656, overrun=11.6172, fits=True. **(i) kern REFUTED** (exactly
+0.0000 on every decisive cluster). **(ii) universal sub-point difference
+REFUTED:** the tightest kept lines have SMALLER margins than the early
+lines — para 290 L10 «ك» +0.0034, para 236 L14 «ش» +0.0048 (both
+spot-checked genuinely kept), vs early +0.1200 / +0.0246; all word-capped.
+**(i) word width REFUTED to PDF-ink precision:** per-word ink widths agree
+±0.11 pt (para 275: 13 words; para 236: 12 words); «وتأتي» Word 26.56 vs WC
+26.68 and «معها،» 27.61 vs 27.69 — Word measures NARROWER, the wrong
+direction (a flip needs +0.19 / +0.04 pt wider). The «لمنتج» 8.41 pt ink
+difference is a Word text-layer artifact («ج» missing from the bbox row;
+«كرؤية»→«كرثية» with identical widths is the same quirk class). Bounds for
+round 19: a word-dependent cap factor would need f(31.76) < 0.3516,
+f(32.77) < 0.3546, f(26.50) ≥ 0.3553, f(25.36) ≥ 0.3552, f(15.52) =
+0.3550 — no natural rule fits (fixed cap, fixed subtraction and rounding
+all refuted). Build interrupted once by a service restart (~20:11, host VM
+replacement — also wiped the fonts; first r32 render was an invalid 109 pp
+on fallback fonts, re-rendered valid after reinstall). **r32: 100 pp,
+byte-identical to r31** (md5 `9b8aeb87abbca1fc647a5b18a3895d7d`), **SSIM mean
+0.9691, median 0.9708, min 0.8432, 99/100 pages ≥0.90, 0 regressions**;
+p56 0.8432, p28 0.9212, p57 0.9230 unchanged. Layout suite 919 passed / 3
+pre-existing failures after the probe removal; fmt/clippy clean. Next step:
+a synthetic cap-factor experiment in Word 2013, a breaker-lookahead rule,
+or a direct advance measurement of «وتأتي»/«معها،» — see the report.
+
 ## 2026-12-04 — Fixes round 17: alef/reh text-layer transposition FIXED; local shrink rule REFUTED — DONE
 
 Report: `fixes-round17.md`. **Task 2 FIXED, Task 1 CLOSED as a negative result.**
