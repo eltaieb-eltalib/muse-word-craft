@@ -400,7 +400,7 @@ impl<'e> Breaker<'e> {
         }
         let (c1, j, hyphen) = self.settle_clusters(pl, &mut sc);
         let v = self.measure(pl, (sc.c0, c1));
-        self.align(pl, &mut sc, c1);
+        let kashida = self.align(pl, &mut sc, c1);
         let start = pl.clusters.get(sc.c0).map(|c| c.start).unwrap_or(pl.text_len);
         let stop = if c1 > sc.c0 { pl.clusters.get(c1 - 1).map(|c| c.end).unwrap_or(pl.text_len) } else { start };
         if self.first_x0.is_none() {
@@ -424,6 +424,7 @@ impl<'e> Breaker<'e> {
             left: sc.left,
             right: sc.right_edge,
             hyphen,
+            kashida,
             beside: sc.beside,
             vis: Vec::new(),
             rtl: self.rtl_para,
@@ -610,8 +611,9 @@ impl<'e> Breaker<'e> {
         Measure { height, baseline, text_asc, text_desc, leading }
     }
 
-    /// Alignment / justification of the line (trailing spaces hang).
-    fn align(&mut self, pl: &mut ParaLayout, sc: &mut Scan, c1: usize) {
+    /// Alignment / justification of the line (trailing spaces hang). Returns the kashida
+    /// elongations justification put on the line, for the line to carry.
+    fn align(&mut self, pl: &mut ParaLayout, sc: &mut Scan, c1: usize) -> Vec<(usize, f32)> {
         let rp = &self.rp;
         let c0 = sc.c0;
         let content_end = content_end(pl, sc, c1);
@@ -653,8 +655,11 @@ impl<'e> Breaker<'e> {
         let shrink = display.is_none() && self.shrink_spaces && slack < 0.0 && can_shrink_tab;
         if shrink {
             shrink_line_spaces(pl, &mut sc.xs, (c0, align_from), c1, content_end, slack);
+            Vec::new()
         } else if justify && slack > 0.0 {
-            justify_line(pl, &mut sc.xs, (c0, c1, align_from), (content_end, slack), align == Align::Distribute);
+            justify_line(pl, &mut sc.xs, (c0, c1, align_from), (content_end, slack), align == Align::Distribute)
+        } else {
+            Vec::new()
         }
     }
 
@@ -717,6 +722,7 @@ impl<'e> Breaker<'e> {
             left,
             right,
             hyphen: None,
+            kashida: Vec::new(),
             beside: false,
             vis: Vec::new(),
             rtl: self.rtl_para,
@@ -810,7 +816,20 @@ fn content_end(pl: &ParaLayout, sc: &Scan, c1: usize) -> f32 {
 
 /// Stretch the line to its right edge: its spaces widen by `slack` between them, or all its
 /// clusters by an equal share when `distribute` (or there are no spaces).
-fn justify_line(pl: &ParaLayout, xs: &mut [f32], (c0, c1, align_from): (usize, usize, usize), (content_end, slack): (f32, f32), distribute: bool) {
+///
+/// Arabic justified text also elongates with the tatweel (kashida): the slack is first given to
+/// the line's kashida positions (a tatweel between two joining letters, up to
+/// [`kashida::MAX_KASHIDA_PER_EM`] of the run's size each), and only the rest to the spaces, so
+/// the spaces stay near their natural width as in Word. Returns the kashida elongations as
+/// (cluster index after which the tatweel is drawn, width in points); the caller stores them on
+/// the line for the display to draw.
+fn justify_line(
+    pl: &ParaLayout,
+    xs: &mut [f32],
+    (c0, c1, align_from): (usize, usize, usize),
+    (content_end, slack): (f32, f32),
+    distribute: bool,
+) -> Vec<(usize, f32)> {
     // Spaces before the line's first character (after the last tab) keep their width, as in Word:
     // text indented with spaces stays where the spaces put it. Zero-width markers (a bookmark,
     // hidden text), floating objects' anchors and the break a line ends with don't count as a
@@ -826,7 +845,22 @@ fn justify_line(pl: &ParaLayout, xs: &mut [f32], (c0, c1, align_from): (usize, u
     let spaces: Vec<usize> = (text_from..c1)
         .filter(|k| pl.clusters.get(*k).is_some_and(|c| c.kind == ClKind::Space) && xs.get(k - c0).copied().unwrap_or(f32::MAX) < content_end - 0.01)
         .collect();
-    if distribute || spaces.is_empty() {
+    // Kashida positions inside the content: a tatweel may follow cluster `k` (between `k` and
+    // `k + 1`), capped by the run's size. The boundary cluster itself must be content, as for
+    // spaces, so no tatweel is drawn in trailing whitespace.
+    let kashida_caps: Vec<(usize, f32)> = if distribute {
+        Vec::new()
+    } else {
+        (text_from..c1.saturating_sub(1))
+            .filter(|k| pl.kashida_after.get(*k).copied().unwrap_or(false) && xs.get(k - c0).copied().unwrap_or(f32::MAX) < content_end - 0.01)
+            .map(|k| {
+                let size = pl.clusters.get(k).and_then(|c| pl.styles.get(c.style as usize)).map(|st| st.size).unwrap_or(0.0);
+                (k, (super::kashida::MAX_KASHIDA_PER_EM * size).max(0.0))
+            })
+            .filter(|(_, cap)| *cap > 0.0)
+            .collect()
+    };
+    if distribute || (spaces.is_empty() && kashida_caps.is_empty()) {
         // Distributed across the gaps between the first and last characters: spaces hanging at
         // the line's end take none, so the last character reaches the margin.
         let text_to = (text_from..c1).rev().find(|k| !blank(*k)).map_or(text_from, |k| k + 1);
@@ -838,23 +872,47 @@ fn justify_line(pl: &ParaLayout, xs: &mut [f32], (c0, c1, align_from): (usize, u
                 *v += per * k.min(cnt);
             }
         }
-        return;
+        return Vec::new();
     }
-    let per = slack / spaces.len() as f32;
+    // Kashida first (up to its caps), the rest to the spaces. With no kashida positions this is
+    // exactly the old behaviour: all of the slack to the spaces.
+    let capacity: f32 = kashida_caps.iter().map(|(_, cap)| cap).sum();
+    let mut kashida_widths: Vec<(usize, f32)> = Vec::new();
+    let mut kashida_used = 0.0;
+    if !kashida_caps.is_empty() {
+        let per = (slack.min(capacity)) / kashida_caps.len() as f32;
+        for (k, cap) in &kashida_caps {
+            let w = per.min(*cap);
+            if w > 0.0 {
+                kashida_widths.push((*k, w));
+                kashida_used += w;
+            }
+        }
+    }
+    let space_total = slack - kashida_used;
+    let per_space = if spaces.is_empty() { 0.0 } else { space_total / spaces.len() as f32 };
     let mut add = 0.0;
     let mut si = 0;
+    let mut ki = 0;
     for k in text_from..c1 {
         if let Some(v) = xs.get_mut(k - c0) {
             *v += add;
         }
         if spaces.get(si) == Some(&k) {
-            add += per;
+            add += per_space;
             si += 1;
+        }
+        if kashida_widths.get(ki).is_some_and(|(kk, _)| *kk == k) {
+            add += kashida_widths[ki].1;
+            ki += 1;
         }
     }
     if let Some(v) = xs.last_mut() {
         *v += add;
     }
+    // No spaces: any slack left over after the kashida caps stays undistributed, as before
+    // (a line of one word is not letter-spaced to the margin).
+    kashida_widths
 }
 
 impl Scan {

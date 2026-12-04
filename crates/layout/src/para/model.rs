@@ -192,6 +192,10 @@ pub struct Line {
     pub right: f32,
     /// The line ends at a hyphenation point: (style, glyph, advance) of the hyphen drawn there.
     pub hyphen: Option<(u32, u32, f32)>,
+    /// Kashida (tatweel) elongations on this line: (cluster index after which the tatweel is
+    /// drawn, width in points). The tatweel fills the gap justification opened between that
+    /// cluster and the next; the display draws it as a stretched tatweel glyph.
+    pub kashida: Vec<(usize, f32)>,
     /// The text continues the previous line's row on the far side of a floating object (same top
     /// and height): one row, two lines. Row counts (line numbers, keeping rows on one page) skip it.
     pub beside: bool,

@@ -21,6 +21,7 @@ mod builder;
 mod chars;
 mod grid;
 mod justify;
+pub(crate) mod kashida;
 mod lines;
 mod model;
 mod paragraph;
@@ -74,6 +75,10 @@ pub struct ParaLayout {
     pub drop_cap: Option<(usize, u8, f32)>,
     /// Clusters after which the line may break with a hyphen (soft hyphens, auto hyphenation), sorted.
     pub hyph_after: Vec<u32>,
+    /// Clusters after which a tatweel (kashida) may be inserted for justification, one per
+    /// cluster: the boundary letters join across it (see [`kashida`]). Computed once from the
+    /// paragraph text, before the lines are broken.
+    pub kashida_after: Vec<bool>,
     /// Bidi embedding level of each byte of the paragraph text (UAX #9, before the per-line
     /// rule L1). Empty when the paragraph is plain left-to-right text.
     pub bidi_levels: Vec<u8>,

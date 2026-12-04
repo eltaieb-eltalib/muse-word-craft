@@ -187,6 +187,65 @@ fn collect_glyph_run(
     (k, glyphs, text, ranges)
 }
 
+/// The paint of one glyph run (its colour and opacity).
+#[derive(Clone, Copy)]
+struct RunPaint {
+    color: Rgb,
+    alpha: f32,
+}
+
+/// Draw the tatweel (kashida) elongations recorded on the line for the clusters of one run.
+/// A justification kashida is a presentation stroke, not a character in the document: it is
+/// drawn as a filled rectangle in the run's colour, spanning the gap justification opened
+/// between the two joining letters, at the tatweel glyph's own vertical band (from its
+/// outline, so the stroke sits exactly where the font's joining stroke sits). It carries no
+/// text, so — unlike a stretched tatweel glyph — it does not fragment the PDF text layer: a
+/// glyph per elongation would put one single-glyph text run per kashida into the PDF, and
+/// text extraction then interleaves bidi controls and line breaks around each one (measured:
+/// the glyph version inflated the extracted text ~3x).
+fn draw_kashida(ctx: &LineContext<'_, '_, '_>, out: &mut Vec<Draw>, run_start: usize, run_end: usize, st: &crate::para::StyleRun, paint: RunPaint) {
+    let line = ctx.line;
+    if line.kashida.is_empty() {
+        return;
+    }
+    let gid = st.face.glyph_for('\u{640}');
+    if gid == 0 {
+        return; // this face has no tatweel
+    }
+    // The tatweel's vertical band, from its outline (font units, y-down, baseline 0):
+    // the outline bbox's top is the stroke's top, its bottom the stroke's bottom.
+    let upem = st.face.upem.max(1.0) as f32;
+    let size = st.size;
+    let outline = st.face.glyph_outline(gid);
+    let bb = kurbo::Shape::bounding_box(&outline);
+    let (top, bottom) = if bb.height() > 0.0 && bb.width() > 0.0 {
+        (bb.y0 as f32 / upem * size, bb.y1 as f32 / upem * size)
+    } else {
+        // Fallback band (a generic tatweel sits ~0.06-0.15 em above the baseline).
+        (-0.148 * size, -0.063 * size)
+    };
+    let base = ctx.base - st.shift;
+    let y_top = base + top;
+    let height = (bottom - top).max(0.0);
+    if height <= 0.0 {
+        return;
+    }
+    for &(k, width) in line.kashida.iter() {
+        if k < run_start || k >= run_end || k + 1 >= line.c1 || width <= 0.0 {
+            continue;
+        }
+        // The gap's left edge: the right edge of whichever of the two clusters is visually left.
+        let (lk, rk) = (line.cl_left(k), line.cl_right(k));
+        let (lk1, rk1) = (line.cl_left(k + 1), line.cl_right(k + 1));
+        let gap_left = match (lk, lk1, rk, rk1) {
+            (Some(a), Some(b), Some(ra), _) if a <= b => ra,
+            (Some(_), Some(_), _, Some(rb)) => rb,
+            _ => continue,
+        };
+        out.push(Draw::Fill { rect: Rect::new(ctx.x + gap_left, y_top, width, height), color: paint.color, alpha: paint.alpha, text_bg: false });
+    }
+}
+
 fn draw_glyph_runs(ctx: &LineContext<'_, '_, '_>, out: &mut Vec<Draw>) {
     let (doc, pl, line, x, base, opts, authors, alpha, down) =
         (ctx.doc, ctx.pl, ctx.line, ctx.x, ctx.base, ctx.opts, ctx.authors, ctx.alpha, ctx.down);
@@ -303,6 +362,9 @@ fn draw_glyph_runs(ctx: &LineContext<'_, '_, '_>, out: &mut Vec<Draw>) {
                 x_scale: rc.scale / 100.0,
             });
         }
+        // Kashida elongations on this run: a stretched tatweel glyph in each gap justification
+        // opened between two joining letters.
+        draw_kashida(ctx, out, run_start, run_end, st, RunPaint { color, alpha });
         // Decorations across the run (underline skips trailing spaces of the line). Right-to-left
         // text inside a run can split it into several visual spans.
         let mut end_k = run_end;
