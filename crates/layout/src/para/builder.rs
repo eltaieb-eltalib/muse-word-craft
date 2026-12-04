@@ -132,6 +132,9 @@ impl<'a> Builder<'a> {
                 Some(k) if mark => k.complex,
                 _ => rc_cs.is_some() && rc.uses_complex(dc),
             };
+            // The run's Latin (ascii) face, kept for the script-based face choice below:
+            // the shadowed `primary` is the complex-script face for a complex segment.
+            let latin = primary;
             let primary = if complex { primary_cs.unwrap_or(primary) } else { primary };
             let (bold, italic) = if complex { (rc.bold_cs, rc.italic_cs) } else { (rc.bold, rc.italic) };
             // A mark stays in the face of the character it belongs to (Arabic harakat with their
@@ -181,6 +184,24 @@ impl<'a> Builder<'a> {
                 (None, Some(k)) if with_base => k.face,
                 _ if !complex && east_asian(c) && primary_ea.is_some_and(|f| f.covers(c)) => primary_ea,
                 _ if !c.is_control() && c != SOFT_HYPHEN && run_face.is_some_and(|f| f.covers(dc)) => run_face,
+                // Word picks a character's font by its script, not by the run's direction: a
+                // Latin character in an RTL run draws in the run's Latin (ascii) font, and only
+                // a complex-script character draws in the cs font. The segment stays marked
+                // complex, so its line height (line_face_for), size and kerning are unchanged;
+                // only the drawing face moves to the Latin font. (Round 14, p91: the
+                // correlation table's digit runs carry no w:cs, so their cs font is the Normal
+                // style's Arial — WordCraft drew them in Liberation Sans while Word draws them
+                // in Simplified Arabic, the run's ascii font.) Whitespace keeps the complex
+                // face: its advance is a layout quantity the justification absorbs, and
+                // changing it would re-break every justified line.
+                _ if complex
+                    && !wordcraft_doc::bidi::is_complex_script(dc)
+                    && draws_something(dc)
+                    && primary_cs.is_some_and(|f| f.id() != latin.id())
+                    && latin.covers(dc) =>
+                {
+                    Some(latin)
+                }
                 _ if primary.covers(dc) || c.is_whitespace() || c.is_control() || c == SOFT_HYPHEN => None,
                 (None, Some(SegKey { face: Some(face), .. })) if face.covers(dc) => Some(face),
                 _ if !complex && ea_face.is_some() && crate::kinsoku::is_east_asian(c) => ea_face,

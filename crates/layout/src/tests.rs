@@ -3965,6 +3965,41 @@ fn table_border_corners_close() {
     assert!((h_left - (v_left - 1.5)).abs() < 0.01, "horizontal starts at {h_left}, vertical centre line at {v_left}");
 }
 
+/// A horizontal table border's ink starts on the row's edge and extends down by the border
+/// width, as Word draws it — Word's top rect is [105.02, 105.50] for a row starting at
+/// 105.02, and every inside rect likewise starts on its boundary (round 14, p7: a centred
+/// stroke put half the ink above the edge and flipped a pixel row at 150 dpi, 78% of the
+/// page's diff). The rule's centre line therefore sits half a width below the edge.
+#[test]
+fn table_horizontal_borders_start_on_the_row_edge() {
+    crate::test_fonts();
+    let mut d = Document::from_text("before\nafter");
+    let mut t = Table::new(2, 2, 468.0);
+    let thick = Some(Border::single(3.0));
+    for r in &mut t.rows {
+        for c in &mut r.cells {
+            c.props.borders = Some(Borders { top: thick, left: thick, bottom: thick, right: thick, ..Borders::default() });
+        }
+    }
+    d.insert_block(StoryRef::Body, &Path::top(1), wordcraft_doc::Block::Table(t)).unwrap();
+    let l = lay(&d);
+    // The first row's top edge, from its cells.
+    let top = l.pages[0]
+        .items
+        .iter()
+        .filter_map(|i| if let Placed::Cell { rect, row, .. } = i { (*row == 0).then_some(rect.y) } else { None })
+        .fold(f32::MAX, f32::min);
+    // The topmost horizontal rule is the first row's top border.
+    let rule_y = l.pages[0]
+        .items
+        .iter()
+        .filter_map(|i| if let Placed::Rule { y0, y1, .. } = i { (*y0 == *y1).then_some(*y0) } else { None })
+        .fold(f32::MAX, f32::min);
+    // A 3 pt border's centre line sits 1.5 pt below the edge (its ink spans
+    // [edge, edge + 3]); centred on the edge it would sit on the edge itself.
+    assert!((rule_y - top - 1.5).abs() < 0.01, "top border rule at {rule_y}, first row top at {top}");
+}
+
 /// A row with `w:gridBefore` starts at the grid column after the skipped ones, not at the first.
 #[test]
 fn grid_before_row_starts_after_skipped_columns() {
@@ -14468,6 +14503,44 @@ fn latin_text_in_a_right_to_left_run_uses_the_latin_font_for_its_line_height() {
     // the line-height fix the p-value row takes Inter's line (17.81 pt vs 23.47 pt in the
     // thesis's correlation table at its size).
     assert!((height(1) - height(0)).abs() < 0.5, "p-value row {} vs Arabic row {}", height(1), height(0));
+}
+
+/// Latin text in a right-to-left run draws in the run's Latin font, not the complex-script
+/// font: Word picks a character's font by its script, not by the run's direction. The
+/// correlation table's digit runs carry no w:cs, so their cs font is the Normal style's Arial
+/// — WordCraft drew the digits in Liberation Sans (Arial's substitute) while Word draws them
+/// in Simplified Arabic, the run's ascii font, whose digits are narrower (5.78 pt vs 6.12 pt
+/// at 11 pt) and shaped differently. (Round 14, p91: the digits' font is the page's dominant
+/// remaining difference.) The segment stays marked complex, so its line height, size and
+/// kerning are unchanged — only the drawing face moves (unlike round 7's narrowing of
+/// `complex`, which changed the line height document-wide and regressed the page count).
+#[test]
+fn latin_text_in_a_right_to_left_run_draws_in_the_latin_font() {
+    crate::test_fonts();
+    // Simplified Arabic, installed on the system (round 1); skip if absent — the layout test
+    // database holds only the bundled fonts, so the face is added here explicitly.
+    let Ok(data) = std::fs::read("/usr/share/fonts/truetype/simplified-arabic/simpo.ttf") else {
+        eprintln!("skipped: Simplified Arabic not installed");
+        return;
+    };
+    wordcraft_fonts::FontDb::global().add_font(data);
+    use wordcraft_doc::props::CharProps;
+    // The p-value run of the thesis's correlation table: the Latin font with no w:cs, plus
+    // w:rtl, and a distinguishable complex-script font (Inter).
+    let pvalue =
+        CharProps { size: Some(11.0), font: Some("Simplified Arabic".into()), font_cs: Some("Inter".into()), rtl: Some(true), ..Default::default() };
+    let mut d = Document::new();
+    d.body = vec![wordcraft_doc::para_block(wordcraft_doc::Paragraph::with_text("0.001", pvalue))];
+    let l = lay(&d);
+    let Some(Placed::Lines { para, .. }) = l.pages[0].items.iter().find(|i| matches!(i, Placed::Lines { .. })) else { panic!("no text") };
+    let latin = wordcraft_fonts::word::resolve("Simplified Arabic", false, false).face;
+    let complex = wordcraft_fonts::word::resolve("Inter", false, false).face;
+    assert_ne!(latin, complex, "the test's two fonts must be distinguishable");
+    assert!(!para.clusters.is_empty(), "the p-value text lays out");
+    for c in para.clusters.iter() {
+        let face = para.styles[c.style as usize].face;
+        assert_eq!(face, latin, "Latin digits in an RTL run draw in the Latin font, not the cs font");
+    }
 }
 
 /// Justified Arabic lines stretch their spaces, never their words: Word

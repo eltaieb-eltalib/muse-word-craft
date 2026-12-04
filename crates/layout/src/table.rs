@@ -1053,12 +1053,22 @@ fn finish_table_rows(ctx: &mut Ctx, input: TableRows<'_>) -> TableLayout {
             let half = |o: Option<Border>| o.filter(Border::is_visible).map_or(0.0, |e| crate::display::rule_width(&e) / 2.0);
             let (hx0, hx1) = (x0 - half(b.left), x1 + half(b.right));
             let top_vis = c.vmerge != VMerge::Continue;
+            // Word draws a horizontal table border as a filled rect whose top sits on the
+            // row's edge and which extends down by the border width (round 14, p7: Word's
+            // top rect is [105.02, 105.50] for a row starting at 105.02, and every inside
+            // rect likewise starts on its boundary); a centred stroke puts half the ink
+            // above the edge and flips a pixel row at 150 dpi. Shift both the top and the
+            // bottom rule down by half the width, so the ink spans [edge, edge + width].
+            // Inside borders stay coincident: the row above's bottom rule and the row
+            // below's top rule shift down by the same amount.
             if top_vis && let Some(e) = b.top.filter(Border::is_visible) {
-                items.push(Placed::Rule { x0: hx0, y0, x1: hx1, y1: y0, border: e });
+                let y = y0 + half(Some(e));
+                items.push(Placed::Rule { x0: hx0, y0: y, x1: hx1, y1: y, border: e });
             }
             let last_of_merge = c.vmerge == VMerge::None || !cont.get(ri + 1).is_some_and(|v| v.contains(&c.g));
             if last_of_merge && let Some(e) = b.bottom.filter(Border::is_visible) {
-                items.push(Placed::Rule { x0: hx0, y0: y1, x1: hx1, y1, border: e });
+                let y = y1 + half(Some(e));
+                items.push(Placed::Rule { x0: hx0, y0: y, x1: hx1, y1: y, border: e });
             }
             if let Some(e) = b.left.filter(Border::is_visible) {
                 items.push(Placed::Rule { x0, y0, x1: x0, y1, border: e });

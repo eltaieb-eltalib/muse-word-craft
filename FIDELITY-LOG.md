@@ -5,6 +5,35 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 14: Latin digits draw in the Latin font (p91); table borders start on the row edge (p7) — DONE
+
+Report: `fixes-round14.md`. Two engine fixes, both measured clean (r26):
+**SSIM mean 0.9657 → 0.9691, median 0.9681 → 0.9708, 100 pp, 15 pages
+improved >0.001, 0 regressed.** (1) Latin text in an RTL run draws in the
+run's Latin font, not the cs font (`para/builder.rs` `segment_keys`): the
+correlation table's digit runs carry no `w:cs`, so their cs font was the Normal
+style's Arial (Liberation Sans) while Word draws them in Simplified Arabic —
+r25 "0.356" bbox height 18.23 pt (Word 18.30, was 14.28), width 26.65 pt (Word
+26.56, was 27.09); the segment stays marked complex so line height, size and
+kerning are unchanged (unlike round 7's narrowing of `complex`, which regressed
+the page count). (2) Horizontal table borders start on the row edge
+(`table.rs` `finish_table_rows`): Word draws each as ONE filled rect whose top
+sits on the boundary and extends down 0.48 pt; WC drew a centred stroke — both
+rules shift down by half the width, inside borders stay coincident. **p7
+0.9172 → 0.9783 (+0.0611)**, **p91 0.9166 → 0.9607 (+0.0441)**, p8 +0.0364,
+p9/p10 +0.0222, p82–p93 +0.0031…+0.0229. p7/p91 out of the worst 5. Worst now:
+56 (0.8432), 28 (0.9212), 57 (0.9230), 1 (0.9241), 70 (0.9369). **p28/p57
+root-caused, not fixable this round:** break divergence in the top paragraph
+cascades through the page (p28 top 65% of diff, rest 35%; 15/17 lines differ in
+word sequence; p57 Word 16 lines vs WC 17) — same greedy-vs-total-fit cause as
+p56; no DP re-implementation per round 13. **Known imperfection:** each table's
+TOP border is drawn twice (a second, unshifted line inset ~0.2 pt — source not
+identified, not a paragraph `pBdr`); inside borders are single lines.
+Layout suite 918 passed / 3 pre-existing failures; both new tests fail
+without their fix, pass with it. Checks: fmt clean, clippy clean. Reference
+md5s unchanged. Next: p56/p28/p57 need Word's true break objective
+reverse-engineered from synthetic paragraphs; fix the duplicate top border.
+
 ## 2026-12-04 — Fixes round 13: DP total-fit breaker re-implemented — p56 FIXED, but 64 pages regressed; DP REVERTED
 
 Report: `fixes-round13.md`. Re-implemented round 11's DP total-fit
