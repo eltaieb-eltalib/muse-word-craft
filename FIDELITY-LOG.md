@@ -5,6 +5,30 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 19: Word 2013's shrink cap is 0.344, not 0.355 — p56/p28/p57 FIXED, p61 regressed — DONE
+
+Report: `fixes-round19.md`. **Engine changed: one constant** — `MAX_WORD_OVERRUN`
+0.355 → **0.344** (`crates/layout/src/para/justify.rs`; the 9 pinning `room`
+computations in `tests.rs` and the `space_room` doc comment updated; new
+2026-12-04 entry in `docs/layout-parity.md`). Synthetic cap-factor probes rendered in
+Word 2013 in the Win7 VM (Arabic: 8 words, 16 pt Simplified Arabic; Latin: 6 words,
+12 pt Calibri — disambiguation): **Word 2013's cap is ~0.344 (Arabic, cluster
+0.3439–0.3446, median 0.3443) and ~0.341 (Latin, median 0.3410)** — the upstream 0.355
+was Word for Mac, so the difference is the product, not the script. No monotonic
+word-width trend. The cap applies identically to last lines (no-trailing cross-checks
+match the main transitions exactly, Arabic and Latin). Thesis re-render r33: **100 pp**,
+SSIM mean **0.9691 → 0.9706**, min 0.8432 → 0.8497, pixdiff 2.387 → 2.289. **p56 FIXED
+0.8432 → 0.9708 (+0.1276); p28 0.9212 → 0.9655; p57 0.9230 → 0.9668**; p70/p50/p51 also
+improved; **ONE regression: p61 0.9653 → 0.8497 (−0.1156)**, now the worst page. Root
+cause (r32 fit-log, para 380 L10 «التسويق»): overrun 15.109, word_arg 43.094, r32 margin
++0.1989; with 0.344 the margin is −0.275, so it breaks early and cascades (37 → 38
+lines). Word needs cap ≥ 0.3504 for that word — **the cap varies by word (0.344–0.350),
+so no single constant can be exact**; round 20 must find its determinant (do NOT adopt
+0.351 on the thesis bounds alone — it contradicts the direct synthetic measurement).
+Layout suite 919 passed / 3 pre-existing hyphenation failures (verified identical on the
+clean tree); fmt/clippy/layers clean; text layer intact (القرار 110, القارر 0); reference
+md5s unchanged.
+
 ## 2026-12-04 — Fixes round 18: greedy-breaker fit-test numbers measured — both candidates REFUTED, no fix — DONE
 
 Report: `fixes-round18.md`. **Negative result — engine unchanged** (the

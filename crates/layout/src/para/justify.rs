@@ -11,13 +11,15 @@ const MAX_SPACE_SHRINK: f32 = 0.25;
 
 /// How far a word (with the space before it) may overrun a justified line and still be fitted
 /// onto it by shrinking the line's spaces, as a share of its own width.
-const MAX_WORD_OVERRUN: f32 = 0.355;
+const MAX_WORD_OVERRUN: f32 = 0.344;
 
 /// How far a justified line's text may run past its right edge, its spaces (`spaces` wide in
 /// all) shrinking to make room, when the word now ending the line is `word` wide with the space
-/// before it. Measured in Word for Mac (compatibility mode 15, synthetic justified paragraphs):
-/// at most a quarter of the spaces' width, and at most 0.355 of the word's own (0.351 to 0.360
-/// across words of 2.7 to 80 pt and spaces of 3.3 and 6.7 pt).
+/// before it. Measured in Word 2013 (compatibility mode 15, synthetic justified paragraphs,
+/// 1-twip indent sweep, Round 19): at most a quarter of the spaces' width, and at most 0.344 of
+/// the word's own (0.334 to 0.349 across Arabic words of 15 to 58 pt and Latin words of 15 to
+/// 42 pt; the cluster centre is 0.344, and the same cap applies to last lines). Word for Mac
+/// measured 0.355 here — the two products differ, and this engine follows Word 2013.
 pub(super) fn space_room(spaces: f32, word: f32) -> f32 {
     (spaces * MAX_SPACE_SHRINK).min(word.max(0.0) * MAX_WORD_OVERRUN)
 }
