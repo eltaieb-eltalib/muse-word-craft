@@ -5,6 +5,32 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 13: DP total-fit breaker re-implemented — p56 FIXED, but 64 pages regressed; DP REVERTED
+
+Report: `fixes-round13.md`. Re-implemented round 11's DP total-fit
+breaker from scratch (prefix sums + DAG DP, cost 100|r|³, last line
+free) in `crates/layout/src/para/lines.rs`. **p56 FIXED: 0.8432 →
+0.9072 (+0.0640)** — r24 p56 line 3 ends with «…معين.» exactly like
+Word; the «وتأتي» break now matches. But the DP regressed **64 of 100
+pages** (mean SSIM 0.9657 → 0.9026, only 52 pages ≥ 0.90, median |dx|
+0.13 → 0.38 pt); only p56 improved. Worst: p74 −0.2342, p64 −0.2340,
+p72 −0.2265. The DP also broke both shrink guards (layout suite 914
+passed / 5 failed). **Why, measured:** the 100|r|³ cost prefers
+stretch over shrink (shrink-test "nn": stretch 5.6 vs shrink 42.4 per
+line, but Word picks the shrink), so the DP breaks early in most
+paragraphs, making them longer and cascading pagination (r24 p64 starts
+with a heading Word has at the bottom of p63). **Proof no per-line
+cost works:** shrink test needs shrink-capacity factor c > 0.49, p56
+needs c < 0.357 — impossible; Word accepts a higher max |r| in the
+shrink test (0.751) than it rejects on p56 (0.679). **DP REVERTED
+entirely** (`lines.rs` identical to round-12 HEAD, no code change in
+this commit); layout suite back to 916 passed / 3 pre-existing
+failures, both shrink guards passing. Engine state unchanged from
+round 12: 100 pp, SSIM 0.9657, p56 0.8432 still the only page below
+0.90. Next step is research, not another DP round: reverse-engineer
+Word's true break objective from synthetic paragraphs in Word 2013.
+Checks: fmt clean, clippy clean. Reference md5s unchanged.
+
 ## 2026-12-04 — Fixes round 12: p56 shrink measured, kashida fixed, breaker cost calibrated — DONE (biggest SSIM jump yet)
 
 Report: `fixes-round12.md`. WordCraft still renders the SM thesis at
