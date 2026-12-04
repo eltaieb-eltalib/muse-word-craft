@@ -14422,6 +14422,54 @@ fn arabic_shaping_kerns_like_uniscribe() {
     assert!((width(Some(1.0)) - w).abs() < 0.01, "w:kern does not change Arabic shaping");
 }
 
+/// Latin text in a right-to-left run takes its line height from the run's Latin font, not the
+/// complex-script font — while the glyphs stay in the complex font (their widths and the line
+/// breaking are unchanged). Word picks a character's font by its script: the Latin digits of a
+/// correlation table's p-value rows get the run's Latin font (Simplified Arabic, tall), so every
+/// row is 23.5 pt; WordCraft gave them the complex font's line (Inter, short). (Round 8:
+/// narrowing `complex` to the character's script changed the drawing face document-wide and
+/// regressed the page count to 102; only the line height changes here.)
+#[test]
+fn latin_text_in_a_right_to_left_run_uses_the_latin_font_for_its_line_height() {
+    crate::test_fonts();
+    // Simplified Arabic, installed on the system (round 1); skip if absent — the layout test
+    // database holds only the bundled fonts, so the face is added here explicitly.
+    let Ok(data) = std::fs::read("/usr/share/fonts/truetype/simplified-arabic/simpo.ttf") else {
+        eprintln!("skipped: Simplified Arabic not installed");
+        return;
+    };
+    wordcraft_fonts::FontDb::global().add_font(data);
+    use wordcraft_doc::props::CharProps;
+    // A 3-row × 5-col table: two Arabic rows and a Latin p-value row, as in the thesis's
+    // correlation table. The p-value run carries the Latin font with no w:cs, plus w:rtl, and
+    // its complex-script font is Inter (a distinguishable, shorter line than Simplified Arabic).
+    // The p-value row sits in the middle: the last row carries the table's bottom border band
+    // (+0.5 pt), so only the first two rows are comparable.
+    let mut t = Table::new(3, 5, 400.0);
+    let arabic = CharProps { size: Some(11.0), font: Some("Simplified Arabic".into()), ..Default::default() };
+    let pvalue =
+        CharProps { size: Some(11.0), font: Some("Simplified Arabic".into()), font_cs: Some("Inter".into()), rtl: Some(true), ..Default::default() };
+    for (ri, chr, text) in [(0, &arabic, "التواصل"), (1, &pvalue, "0.001"), (2, &arabic, "التسويق")] {
+        for cell in t.rows[ri].cells.iter_mut() {
+            cell.blocks = vec![wordcraft_doc::para_block(wordcraft_doc::Paragraph::with_text(text, chr.clone()))];
+        }
+    }
+    let mut d = Document::new();
+    d.body = vec![Arc::new(Block::Table(t))];
+    let l = lay(&d);
+    let height = |ri: usize| {
+        l.pages[0]
+            .items
+            .iter()
+            .find_map(|it| if let Placed::Cell { rect, row, covered: false, .. } = it { (*row == ri).then_some(rect.h) } else { None })
+            .unwrap()
+    };
+    // The Arabic row and the Latin p-value row are the same height (within 0.5 pt): without
+    // the line-height fix the p-value row takes Inter's line (17.81 pt vs 23.47 pt in the
+    // thesis's correlation table at its size).
+    assert!((height(1) - height(0)).abs() < 0.5, "p-value row {} vs Arabic row {}", height(1), height(0));
+}
+
 /// Word kerns a run only when Kerning for fonts (`w:kern`) is set and the font is at least that
 /// size; WordCraft kerned everything, so its lines held more text than Word's (measured in Word for
 /// Windows with Calibri at 14 pt: no `w:kern`, `w:kern="0"` and a threshold above the size are

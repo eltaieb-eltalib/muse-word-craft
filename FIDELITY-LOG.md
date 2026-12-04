@@ -5,6 +5,24 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 8: line-height-only fix for Word 92 — DONE
+
+Report: `fixes-round8.md`. WordCraft still renders the SM thesis at **100 pp
+vs Word's 100 pp (SSIM mean 0.9376, median 0.9424, r14)** — up from 0.9341.
+**Word 92 is fixed: 0.6855 → 0.9417** (+0.2562), no longer the worst page. The
+fix: a complex segment whose text has no complex-script characters (Latin
+digits in an RTL run) now takes its line height from the run's Latin font via
+the existing `line_face` mechanism (`line_face_for` in `builder.rs`) — the
+glyphs keep drawing in the complex font, so widths and line breaking are
+untouched. The correlation table's data rows are now 47 pt pitch like Word's
+(was 40.5 pt: p-value rows 17.05 pt, now 23.5 pt), and the note after the table
+is back on p92 in both. Word 91: 0.8140 → 0.8533, Word 93: 0.8893 → 0.9353;
+**0 pages regressed**. A regression test guards it (fails without the fix:
+p-value row 13.81 pt vs Arabic row 18.73 pt; passes with it). Worst pages now:
+89 (0.8316), 87 (0.8368), 88 (0.8395). Residual (pre-existing, not from this
+fix): Latin digits in RTL table cells sit 5 pt below their Arabic neighbours
+on the same row — the main thing limiting p91; candidate for round 9.
+
 ## 2026-12-04 — Fixes round 7: keepNext threshold refined (pp 78/79 recovered); Word 92 fix reverted — DONE
 
 Report: `fixes-round7.md`. WordCraft still renders the SM thesis at **100 pp

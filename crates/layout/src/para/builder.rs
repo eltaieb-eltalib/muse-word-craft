@@ -71,6 +71,22 @@ fn cluster_face(cluster: &str, current: FaceRef, run_face: Option<FaceRef>, prim
     wordcraft_fonts::FontDb::global().fallback_for_run(&chars, primary.id(), bold, italic).map(|f| FaceRef::of(&f))
 }
 
+/// The face a segment's line height is measured from. A complex segment whose text has no
+/// complex-script characters (Latin digits/letters in an RTL run) takes its line height from
+/// the run's Latin font, not the complex font: Word picks a character's font by its script, so
+/// the digits get the Latin font's (tall) line while the drawing face stays the complex font
+/// (preserving widths and line breaking). The theme line face still applies to complex-script
+/// segments. (Round 8: the correlation table's p-value rows were 17.05 pt vs Word's 23.5 pt
+/// because the Latin digits took Arial's line height; narrowing `complex` instead changed the
+/// drawing face document-wide and regressed the page count to 102.)
+fn line_face_for(key: &SegKey, sub: &str, primary: FaceRef, theme_line_face: Option<FaceRef>) -> Option<FaceRef> {
+    if key.complex && !sub.chars().any(wordcraft_doc::bidi::is_complex_script) {
+        Some(primary)
+    } else {
+        key.complex.then_some(theme_line_face).flatten()
+    }
+}
+
 impl<'a> Builder<'a> {
     /// Displayed form of `c` at run-relative byte `at` (Word › Numeral): one char in, one
     /// char out. `rtl` is the shaping direction; in Context mode `context` (from
@@ -454,8 +470,9 @@ impl<'a> Builder<'a> {
             let rc = &rc;
             let small = key.small;
             // The theme line face applies to complex segments only; a Latin segment of the run
-            // keeps its own font's line height.
-            let si = self.style(rc, key.face, small, key.complex.then_some(theme_line_face).flatten());
+            // keeps its own font's line height. (Round 8: see `line_face_for`.)
+            let line_face = line_face_for(&key, sub, primary, theme_line_face);
+            let si = self.style(rc, key.face, small, line_face);
             let Some(st) = self.styles.get(si as usize).cloned() else { continue };
             let upper = rc.caps || small;
             // All Caps and Small Caps draw a letter's full capital, which can be several
