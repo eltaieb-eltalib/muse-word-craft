@@ -110,7 +110,14 @@ fn latin_text_keeps_its_digits_spaces_and_punctuation_in_order() {
             assert!(lv[word..].iter().all(|&l| l == lv[word]), "{s:?} (rtl {rtl}) is one left-to-right run: {:?}", &lv[word..]);
             assert_eq!(lv[word] % 2, 0, "{s:?}");
             assert_eq!(lv[at(&s, 9)], u8::from(rtl), "{s:?}: the space before the Latin text takes the paragraph's level");
-            let d = doc_of(&[(&s, rtl)]);
+            let mut d = doc_of(&[(&s, rtl)]);
+            if !rtl {
+                // A paragraph with no direction set takes its direction from its first strong
+                // character (UAX #9 P2/P3), so this Persian-first paragraph would read right to
+                // left; the left-to-right case needs an explicit direction.
+                let pos = Pos::body(0, 0);
+                d.format_paragraphs(&pos, &pos, &|p: &mut ParaProps| p.bidi = Some(false)).unwrap();
+            }
             let l = lay(&d);
             let xs: Vec<f32> = (10..s.chars().count()).map(|n| cluster_x(&l, 0, at(&s, n))).collect();
             assert!(xs.windows(2).all(|p| p[0] < p[1]), "{s:?} (rtl {rtl}) reads left to right: {xs:?}");
@@ -184,6 +191,28 @@ fn rtl_paragraph_is_right_aligned_and_reads_right_to_left() {
     assert!(caret_x(&l, 0, s.len()) < xs[xs.len() - 1]);
     // Glyph boxes: the first letter is the rightmost.
     assert!(cluster_x(&l, 0, 0) > cluster_x(&l, 0, at(s, 5)));
+}
+
+#[test]
+fn a_paragraph_starting_with_arabic_reads_right_to_left_without_w_bidi() {
+    crate::test_fonts();
+    // The appendix questionnaire: its "10- ..." items carry `w:rtl` on the run but no
+    // `w:bidi` on the paragraph, and Word reads them right to left (the "10-" sits at
+    // the line's start); WordCraft used to read them left to right and put the "10-"
+    // at the line's end.
+    let s = "10- أجد أن الإعلانات مضللة";
+    let mut d = doc_of(&[(s, false)]);
+    // The real item is right aligned (`jc=right`): the line's content ends at the right margin.
+    let pos = Pos::body(0, 0);
+    d.format_paragraphs(&pos, &pos, &|p: &mut ParaProps| p.align = Some(Align::Right)).unwrap();
+    let l = lay(&d);
+    let right = 612.0 - 72.0;
+    // The "10-" is the first thing read, so its end is at the right margin (the caret
+    // before the first character sits at the number's left edge: it is a left-to-right
+    // run inside the right-to-left paragraph).
+    assert!((caret_x(&l, 0, 2) - right).abs() < 0.5, "10 ends at {}", caret_x(&l, 0, 2));
+    // The "10" is the rightmost cluster, the Arabic text sits to its left.
+    assert!(cluster_x(&l, 0, 0) > cluster_x(&l, 0, at(s, 4)), "10 at {} vs Arabic at {}", cluster_x(&l, 0, 0), cluster_x(&l, 0, at(s, 4)));
 }
 
 #[test]

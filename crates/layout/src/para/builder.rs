@@ -79,11 +79,27 @@ fn cluster_face(cluster: &str, current: FaceRef, run_face: Option<FaceRef>, prim
 /// segments. (Round 8: the correlation table's p-value rows were 17.05 pt vs Word's 23.5 pt
 /// because the Latin digits took Arial's line height; narrowing `complex` instead changed the
 /// drawing face document-wide and regressed the page count to 102.)
-fn line_face_for(key: &SegKey, sub: &str, primary: FaceRef, theme_line_face: Option<FaceRef>) -> Option<FaceRef> {
+///
+/// Otherwise, when the run's complex-script font lacks the script and the text fell back to
+/// another face (`key.face` is set), Word draws the substitute in the theme's major font for
+/// the script, so the line takes that font's height, not the fallback face's: a footnote in
+/// Calibri (no Arabic) is drawn in Times New Roman in Word, while the fallback face here is
+/// Simplified Arabic, whose line is ~5.5 pt taller per line at 10 pt — enough to push a body
+/// line off page 21. The glyphs stay in the fallback face; only the line height changes.
+/// An explicit `w:cstheme` on the run still wins over the fallback. (Round 11.)
+fn line_face_for(
+    key: &SegKey,
+    sub: &str,
+    primary: FaceRef,
+    theme_line_face: Option<FaceRef>,
+    fallback_line_face: Option<FaceRef>,
+) -> Option<FaceRef> {
     if key.complex && !sub.chars().any(wordcraft_doc::bidi::is_complex_script) {
         Some(primary)
+    } else if key.complex {
+        theme_line_face.or(if key.face.is_some() { fallback_line_face } else { None })
     } else {
-        key.complex.then_some(theme_line_face).flatten()
+        None
     }
 }
 
@@ -194,6 +210,18 @@ impl<'a> Builder<'a> {
         segs
     }
 
+    /// The face a run's line height is measured from for a theme `slot`: the theme font for
+    /// the script of the run's text, with the run's complex-script bold and italic. `None`
+    /// when the run has no complex-script text, or the document carries no theme fonts. The
+    /// glyphs stay in the run's named font; only the line height comes from this face (see
+    /// `style`).
+    fn theme_slot_face(&self, slot: wordcraft_doc::props::ThemeFont, rc_cs: &Option<Arc<ResolvedChar>>, text: &str) -> Option<FaceRef> {
+        let cs = rc_cs.as_ref()?;
+        let script = wordcraft_fonts::theme_script(text);
+        let name = self.env.doc.theme_font(slot, script)?;
+        Some(wordcraft_fonts::word::resolve(&name, cs.bold, cs.italic).face)
+    }
+
     /// The face a run's line height is measured from, when the run itself carries a `w:cstheme`
     /// (its own `w:rPr`, not one inherited from a style or the document defaults): the theme
     /// font for the script of the run's text, with the run's complex-script bold and italic.
@@ -201,11 +229,8 @@ impl<'a> Builder<'a> {
     /// fonts. The glyphs stay in the run's named font; only the line height comes from this
     /// face (see `style`).
     fn theme_line_face(&self, rc_cs: &Option<Arc<ResolvedChar>>, text: &str) -> Option<FaceRef> {
-        let cs = rc_cs.as_ref()?;
-        let slot = cs.font_cs_theme_direct?;
-        let script = wordcraft_fonts::theme_script(text);
-        let name = self.env.doc.theme_font(slot, script)?;
-        Some(wordcraft_fonts::word::resolve(&name, cs.bold, cs.italic).face)
+        let slot = rc_cs.as_ref()?.font_cs_theme_direct?;
+        self.theme_slot_face(slot, rc_cs, text)
     }
 
     /// Style index for a resolved char in `face` (caps-scaled `size` override for small caps).
@@ -382,6 +407,11 @@ impl<'a> Builder<'a> {
         // changes. Resolved once per run (the theme font is the same for the whole run) and
         // passed to `style` for complex segments only.
         let theme_line_face = self.theme_line_face(&rc_cs, text);
+        // When the run's complex-script font lacks the script and the text fell back to
+        // another face, Word draws the substitute in the theme's major font for the script
+        // (Times New Roman for Arabic here), so the line takes that font's height instead
+        // of the fallback face's — see `line_face_for`. (Round 11.)
+        let fallback_line_face = self.theme_slot_face(wordcraft_doc::props::ThemeFont::MajorBidi, &rc_cs, text);
         let family = lookup_family(self.env.doc, &rc.font);
         let resolved = wordcraft_fonts::word::resolve(family, rc.bold, rc.italic);
         // The requested font is missing when it was substituted, or when another family stands in
@@ -471,7 +501,7 @@ impl<'a> Builder<'a> {
             let small = key.small;
             // The theme line face applies to complex segments only; a Latin segment of the run
             // keeps its own font's line height. (Round 8: see `line_face_for`.)
-            let line_face = line_face_for(&key, sub, primary, theme_line_face);
+            let line_face = line_face_for(&key, sub, primary, theme_line_face, fallback_line_face);
             let si = self.style(rc, key.face, small, line_face);
             let Some(st) = self.styles.get(si as usize).cloned() else { continue };
             let upper = rc.caps || small;
@@ -957,4 +987,40 @@ impl Builder<'_> {
 /// tracked deletions in the final text. It takes no room, draws nothing and is no place to break.
 pub(crate) fn left_out(doc: &Document, rc: &ResolvedChar, show_hidden: bool, hide_deleted: crate::HideDeleted) -> bool {
     (rc.hidden && !show_hidden) || hide_deleted.hides(doc, rc.del)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn face(name: &str) -> FaceRef {
+        wordcraft_fonts::word::resolve(name, false, false).face
+    }
+
+    fn key(face: Option<FaceRef>, complex: bool) -> SegKey {
+        SegKey { face, small: false, complex, rtl: true }
+    }
+
+    /// A complex segment that fell back to another face takes its line height from the
+    /// theme's major font, not from the fallback face: Word draws Arabic in a Calibri
+    /// footnote in Times New Roman, whose line is far shorter than Simplified Arabic's.
+    /// (Round 11: without the fix, the 13th body line of page 21 spilled to page 22,
+    /// overflowing the footnote limit by 0.58 pt.)
+    #[test]
+    fn a_fallback_complex_segment_takes_the_theme_major_line() {
+        crate::test_fonts();
+        let primary = face("Inter");
+        let fallback = face("Source Serif 4");
+        let major = face("Source Sans 3");
+        let arabic = "تأثير";
+        assert_eq!(line_face_for(&key(Some(fallback), true), arabic, primary, None, Some(major)).map(|f| f.id()), Some(major.id()));
+        // An explicit cstheme on the run still wins over the fallback.
+        assert_eq!(line_face_for(&key(Some(fallback), true), arabic, primary, Some(primary), Some(major)).map(|f| f.id()), Some(primary.id()));
+        // No fallback happened: the primary font's own line height stands.
+        assert_eq!(line_face_for(&key(None, true), arabic, primary, None, Some(major)), None);
+        // Latin digits in an RTL run still take the Latin font's line (Round 8).
+        assert_eq!(line_face_for(&key(None, true), "123", primary, None, Some(major)).map(|f| f.id()), Some(primary.id()));
+        // A non-complex segment never takes a line face.
+        assert_eq!(line_face_for(&key(Some(fallback), false), arabic, primary, None, Some(major)), None);
+    }
 }

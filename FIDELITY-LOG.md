@@ -5,6 +5,52 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 11: p22 recovered, p7/p100 fixed, p56 attempted and reverted — DONE (best round yet)
+
+Report: `fixes-round11.md`. WordCraft still renders the SM thesis at
+**100 pp vs Word's 100 pp (SSIM mean 0.9492, median 0.9445, r22
+release)** — up from round 10 (0.9431) and round 9 (0.9437).
+**99 of 100 pages ≥ 0.90 SSIM** (r19: 98; r17: 97); **zero pages
+regressed > 0.002**. Worst pages now: 56 (0.8398), 28 (0.9049), 57
+(0.9096). Only p56 is below 0.90.
+**Task 1 — p22 regression, FIXED:** Word p21 holds 13 body lines, WC
+r16 held 12 — the 13th line spilled to p22. Root cause: Word renders
+footnote Arabic in **Times New Roman 10 pt** (11.07 pt/line) while WC
+fell back Calibri-lacking-Arabic to Simplified Arabic (16.58 pt/line),
+making WC's footnote area ~13.85 pt taller (bottoms identical) and
+pushing the 13th line off p21 (FIT diagnostic: line bottom 629.21 vs
+limit 628.63, over by 0.58 pt). Fix (builder.rs only, line-height-only via
+`line_face`): a fallback complex segment takes the theme major Bidi face
+("Times New Roman", resolving to Liberation Serif metrics) for its line
+height; glyphs stay Simplified Arabic. p22 **0.8284 → 0.9265**, p23
+0.8644 → 0.9427.
+**Task 2 — p56 total-fit breaker, IMPLEMENTED, MEASURED, REVERTED:**
+a DP total-fit breaker (cost 100|r|³, last line free) was built and
+measured — mean **0.9294, 37 regressions > 0.005**, p56 barely moved
+0.8398 → 0.8408, and it broke 2 shrink tests — so it was fully reverted
+(`lines.rs` clean). p56 remains unfixed; next step is to measure Word's
+actual shrink on synthetic Arabic justified lines before any new breaker
+(round 10's 23.2 pt figure was NOT reproduced in the shrink log; max
+overrun found 16.53 pt).
+**Task 3a — p7 TOC, FIXED:** a fixed table sizes each column by the
+**widest explicit cell width in that column across all rows**, not the
+grid alone (TOC rows 35–40 ask 234 pt; maxima [234, 382.7] scaled to
+tblW 467.75 → [177.5, 290.3], matching Word's 250.1 pt border; the
+lists of tables/figures have no `<w:tcW>` and keep the grid). p7
+0.8922 → 0.9172, p8 0.9064 → 0.9425. (A first "floor at avail/ncols"
+hypothesis was wrong and reverted — it moved the lists' borders too.)
+**Task 3b — p100 questionnaire, FIXED:** the items («10- …») carry no
+`w:bidi`, and Word reads them right to left (the "10-" at the line's
+start) while WC put it at the end. Root cause: the bidi algorithm's base
+level follows the first strong character (UAX #9 P2/P3) when no direction
+is set, while the layout direction comes from `w:bidi` only. Setting
+`rp.bidi` itself was tried and reverted (r20: mean 0.9416, 8 regressions
+— it flips 128 paragraphs' layout direction). The kept fix feeds the
+inferred direction only into `bidi_levels`, never `rp.bidi`. p100
+**0.8997 → 0.9915**, p99 0.9035 → 0.9829, p97 0.9038 → 0.9911.
+Checks: fmt clean, clippy clean, layout tests 915 passed / 3 pre-existing
+failures / 2 ignored, `cargo xtask layers` OK. Reference md5s unchanged.
+
 ## 2026-12-04 — Fixes round 10: p56 drift + p23 shift — MIXED (p23 improved, p56 root-caused, p22 regressed)
 
 Report: `fixes-round10.md`. WordCraft still renders the SM thesis at

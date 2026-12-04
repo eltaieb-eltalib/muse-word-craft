@@ -99,6 +99,25 @@ fn is_special(c: char) -> bool {
 }
 
 /// The paragraph's formatting: its style's, the table's and the list level's indents.
+/// Whether the paragraph's direction was set explicitly: direct formatting, its paragraph
+/// style chain (which carries the document defaults), or the table style of the table it is in.
+/// When it was not, Word takes the paragraph's direction for the bidi algorithm from its first
+/// strong character (UAX #9 P2/P3), while the layout direction (indents, alignment) stays
+/// left to right: the appendix questionnaire's "10- ..." items carry `w:rtl` on the run but
+/// no `w:bidi`, and Word puts the "10-" at the line's start; without this WordCraft put it at
+/// the end. (Setting `rp.bidi` itself was tried and reverted: it flips the layout direction of
+/// 128 paragraphs — cover, front matter, TOC and list tables — and regresses them.)
+fn bidi_is_explicit(p: &Paragraph, env: &ParaEnv) -> bool {
+    if p.props.bidi.is_some() {
+        return true;
+    }
+    let style = p.props.style.clone().unwrap_or_else(|| "Normal".into());
+    if env.doc.styles.para_style_props(&style).0.bidi.is_some() {
+        return true;
+    }
+    env.table.is_some_and(|t| t.para.bidi.is_some())
+}
+
 fn paragraph_props(p: &Paragraph, env: &ParaEnv) -> ResolvedPara {
     let doc = env.doc;
     let mut rp = doc.styles.resolve_para_in(&p.props, env.table.map(|t| &t.para));
@@ -686,7 +705,11 @@ pub fn layout_para(p: &Paragraph, env: &ParaEnv) -> ParaLayout {
     let doc = env.doc;
     let rp = paragraph_props(p, env);
     let res = Resolver { doc, style: p.props.style.as_deref(), table: env.table.map(|t| &t.chr) };
-    let levels = bidi_levels(&p.text, rp.bidi);
+    // The bidi algorithm's base level follows the paragraph direction, or, when no direction
+    // was set explicitly, the first strong character (UAX #9 P2/P3); the layout direction
+    // (`rp.bidi`) is untouched.
+    let rtl = rp.bidi || (!bidi_is_explicit(p, env) && super::bidi::first_strong_rtl(&p.text));
+    let levels = bidi_levels(&p.text, rtl);
     let b = Builder {
         env,
         styles: Vec::new(),

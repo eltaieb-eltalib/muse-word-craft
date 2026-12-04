@@ -515,6 +515,27 @@ fn preferred_grid(t: &Table, avail: f32) -> Vec<f32> {
 fn table_frame(ctx: &mut Ctx, t: &Table, avail: f32, depth: usize, style: Option<&TableStyleProps>) -> TableFrame {
     let ncols = grid_cols(t).max(1);
     let mut grid = preferred_grid(t, avail);
+    // A fixed table sizes each column by the widest cell in it, not by the grid alone:
+    // Word takes the maximum explicit cell width in each column across the rows (measured
+    // in Word 2013 on the SM thesis's table of contents, whose grid is [85.05, 382.7]
+    // but whose last rows ask for 234 pt in the first column: the columns render
+    // [177.5, 290.3] = the maxima [234, 382.7] scaled to the table's 467.75 pt width).
+    // Columns no cell sizes keep the grid, and a merged cell does not size a column.
+    // Tables whose cells carry no widths at all (the thesis's lists of tables and figures,
+    // same grid) keep the grid, as Word does.
+    if t.props.fixed {
+        for (ri, row) in t.rows.iter().enumerate() {
+            for (ci, cell) in row.cells.iter().enumerate() {
+                if cell.span() != 1 {
+                    continue;
+                }
+                let Some(w) = cell.props.width.filter(|w| w.is_finite() && *w > 0.0) else { continue };
+                if let Some(slot) = grid.get_mut(t.grid_col(ri, ci)) {
+                    *slot = slot.max(w);
+                }
+            }
+        }
+    }
     let mut total: f32 = grid.iter().sum();
     // A top-level table in an inherited header or footer takes its share of the defining
     // section's width (`Ctx::pct_base`).

@@ -26,6 +26,12 @@ pub(super) fn strong_rtl(c: char) -> Option<bool> {
     }
 }
 
+/// Whether the paragraph reads right to left by its first strong character (UAX #9 P2/P3):
+/// the direction Word takes when no explicit direction is set.
+pub(super) fn first_strong_rtl(text: &str) -> bool {
+    text.chars().find_map(strong_rtl).unwrap_or(false)
+}
+
 /// Bidi embedding levels per byte of `text` (UAX #9 rules up to I2), or empty when the
 /// paragraph is left to right and has no right-to-left characters.
 pub fn bidi_levels(text: &str, rtl_para: bool) -> Vec<u8> {

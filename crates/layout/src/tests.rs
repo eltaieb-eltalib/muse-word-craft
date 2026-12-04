@@ -15507,6 +15507,57 @@ fn percentage_cell_widths_size_the_columns_whichever_rows_ask() {
 }
 
 #[test]
+fn fixed_table_with_an_explicit_width_takes_the_widest_cell_in_each_column() {
+    // Measured in Word 2013 on the SM thesis's table of contents: a fixed table 467.75 pt
+    // wide whose grid is [85.05, 382.7], most rows asking [85.05, 382.7] but the last rows
+    // asking [234, 234], renders [177.5, 290.3] — the maxima [234, 382.7] scaled to the
+    // table's width. A fixed table whose cells carry no widths at all (the thesis's lists
+    // of tables and figures, same grid) keeps the grid, as Word does.
+    crate::test_fonts();
+    let widths = |t: Table| {
+        let mut d = Document::from_text("After");
+        d.insert_block(StoryRef::Body, &Path::top(0), wordcraft_doc::Block::Table(t)).unwrap();
+        let l = lay(&d);
+        let mut w: Vec<(usize, f32)> = l.pages[0]
+            .items
+            .iter()
+            .filter_map(|i| if let Placed::Cell { cell, rect, row: 0, .. } = i { Some((*cell, rect.w)) } else { None })
+            .collect();
+        w.sort_by_key(|c| c.0);
+        w.into_iter().map(|c| c.1).collect::<Vec<f32>>()
+    };
+    let mut t = Table::new(3, 2, 467.75);
+    t.props.fixed = true;
+    t.props.width = Some(467.75);
+    t.grid = vec![85.05, 382.7];
+    for (ri, row) in t.rows.iter_mut().enumerate() {
+        let asks = if ri == 2 { [234.0, 234.0] } else { [85.05, 382.7] };
+        for (cell, width) in row.cells.iter_mut().zip(asks) {
+            cell.props.width = Some(width);
+            cell.blocks = vec![wordcraft_doc::para_block(Paragraph::with_text("A", Default::default()))];
+        }
+    }
+    let got = widths(t);
+    let want = [177.48, 290.27];
+    assert!(got.iter().zip(want).all(|(g, w)| (g - w).abs() < 0.05), "fixed 467.75 pt table: {got:?}, not {want:?}");
+    assert!((got.iter().sum::<f32>() - 467.75).abs() < 0.01, "the table keeps its width: {got:?}");
+    // The same grid with no cell widths keeps the grid.
+    let mut bare = Table::new(2, 2, 467.75);
+    bare.props.fixed = true;
+    bare.props.width = Some(467.75);
+    bare.grid = vec![85.05, 382.7];
+    for row in &mut bare.rows {
+        for cell in row.cells.iter_mut() {
+            cell.props.width = None;
+            cell.blocks = vec![wordcraft_doc::para_block(Paragraph::with_text("A", Default::default()))];
+        }
+    }
+    let got = widths(bare);
+    let want = [85.05, 382.7];
+    assert!(got.iter().zip(want).all(|(g, w)| (g - w).abs() < 0.05), "a fixed table with no cell widths: {got:?}, not {want:?}");
+}
+
+#[test]
 fn ambiguous_widths_keep_grid() {
     crate::test_fonts();
     let mut t = Table::new(2, 3, 450.0);
