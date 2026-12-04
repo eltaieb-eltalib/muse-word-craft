@@ -35,6 +35,7 @@ import concurrent.futures
 import json
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -51,21 +52,35 @@ REPO_DIR = "/home/hatch/workspace/WordCraft-Word-Fidelity-Arabic"
 WORKERS = 8
 
 
-def api(method, path, data=None):
+def api(method, path, data=None, retries=3):
+    """One GitHub API call, with retries on transient network failures
+    (the egress proxy occasionally drops the connection mid-request).
+    A retry is safe: blob/tree/commit creation is idempotent by content,
+    and ref updates are only done after the objects exist."""
     url = BASE + path
     body = json.dumps(data).encode() if data is not None else None
-    req = urllib.request.Request(url, data=body, method=method)
-    req.add_header("Content-Type", "application/json")
-    req.add_header("Accept", "application/vnd.github+json")
-    add_surrogate_to_request(req, "custom.github-pat",
-                             allowed_hosts=["api.github.com"])
-    try:
-        with urllib.request.urlopen(req, timeout=120) as r:
-            return json.loads(r.read().decode())
-    except urllib.error.HTTPError as e:
-        print(f"ERROR {method} {path}: {e.code} "
-              f"{e.read().decode()[:400]}", flush=True)
-        raise
+    last_exc = None
+    for attempt in range(retries):
+        req = urllib.request.Request(url, data=body, method=method)
+        req.add_header("Content-Type", "application/json")
+        req.add_header("Accept", "application/vnd.github+json")
+        add_surrogate_to_request(req, "custom.github-pat",
+                                 allowed_hosts=["api.github.com"])
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                return json.loads(r.read().decode())
+        except urllib.error.HTTPError as e:
+            # HTTP errors are real answers (409/422/404) — do not retry.
+            print(f"ERROR {method} {path}: {e.code} "
+                  f"{e.read().decode()[:400]}", flush=True)
+            raise
+        except Exception as e:  # network-level: retry
+            last_exc = e
+            print(f"RETRY {method} {path} attempt {attempt + 1}/{retries}: "
+                  f"{type(e).__name__}: {e}", flush=True)
+            if attempt + 1 < retries:
+                time.sleep(5 * (attempt + 1))
+    raise last_exc
 
 
 def git(*args):
