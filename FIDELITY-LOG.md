@@ -5,6 +5,53 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 5: Arabic kerning (GPOS `kern`) — DONE, last +1 page CLOSED
+
+Report: `fixes-round5.md`. WordCraft now renders the SM thesis at **100 pp
+vs Word's 100 pp (SSIM mean 0.9227, median 0.9421, r8)** — the Ch2 split is
+closed and the alignment is 1:1 on all 100 pages. Word positions are now
+essentially exact (median |dx| 0.22 pt, |dy| 0.10 pt, was 99.58 / 54.60 pt;
+84.2% / 83.6% of words within 2 pt).
+
+**Root cause (probe-measured):** WordCraft turned kerning off in the shaper
+(`kern=0`) and only re-enabled it when `rc.kerned()` (the `w:kern`
+"Kerning for fonts" setting) was true. The thesis has no `w:kern`, so
+Arabic got no kerning at all. But Uniscribe applies the GPOS `kern`
+lookups as part of Arabic shaping unconditionally — `w:kern` only gates
+Latin kerning. The font has GPOS `kern` for `arab` and no legacy `kern`
+table. HarfBuzz with kern on matches Word to 0.1 pt on every Table-13 word
+("التواصل" 27.5 vs 27.5; full label 215.5 vs 215.4); with kern off it
+reproduces the old widths exactly (29.1; 220.4). The difference is one
+glyph: waw (gid 195) kerns from 885 to 585 in "التواصل".
+
+**Fix:** `crates/layout/src/para/builder.rs` — two lines, both gated on
+`rc.kerned() || key.complex`: a complex-script run always lets the shaper
+kern, and `pair_with_next` now runs for complex runs (so `line_end_kern`
+works for Arabic). Latin is untouched. New regression test
+`arabic_shaping_kerns_like_uniscribe` (fails without the fix, verified by
+stash; must use `kern: Some(0.0)` — `None` passes even unfixed because a
+new Document defaults kern to 1.0). Also fixed the bidi test
+`letters_join_across_a_change_of_formatting`: its sanity check required
+initial/medial/final beh to be three different glyphs, but Simplified
+Arabic draws initial and medial with one glyph (343) — a font property,
+not an engine bug; the check now requires only initial != final. The
+failure was exposed by the new test loading Simplified Arabic, not by the
+kern fix (verified: it failed the same way with `builder.rs` stashed).
+
+**Re-measurement (Phase 11 way):** SSIM 0.8456 → 0.9227, median 0.7971 →
+0.9421; mean pixel diff 11.67 → 5.159. Word 42: 0.7383 → 0.9438 (single
+page [42]); Word 64: 0.7346 → 0.9427; Word 74: 0.7364 → 0.9490. The 10 pt
+anomaly at WC p43 top is gone (dy 0.16 pt). Worst 5 now: Word 92 (0.6855),
+91 (0.6873), 87 (0.7263), 49 (0.7347), 86 (0.7404). **Remaining:** table
+pages sit ~25–31 pt too high (p91 header y=73.5 vs Word 98.4); Word 92
+regressed (0.8179 → 0.6855) as the table block moved a page; Word 49 is a
+heading `keepNext` pagination gap (heading on WC p48, Word p49).
+
+**Checks:** fmt clean; clippy clean; layers OK (19 crates); layout 908
+passed + 3 pre-existing failures; fonts 148 passed; doc 356 passed.
+Release build 14m 23s, binary 78,764,976 B. Test docx and reference PDF
+md5s unchanged.
+
 ## 2026-12-04 — Fixes round 4: Phase 10 theme plumbing + paragraph-mark spaces line — DONE, cover spill CLOSED
 
 Report: `fixes-round4.md`. WordCraft now renders the SM thesis at **101 pp

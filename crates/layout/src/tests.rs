@@ -14343,6 +14343,40 @@ fn space_before_at_the_top_of_a_page_like_word() {
     assert!(l.caret(&Pos::body(0, "first".len() + brk.len_utf8())).is_some(), "caret after the break");
 }
 
+/// Complex-script shaping applies the GPOS `kern` lookups unconditionally, as Uniscribe does —
+/// they are part of Arabic shaping, not the optional "Kerning for fonts" setting. (Round 5: with
+/// `kern` off in the shaper, "التواصل" measured 29.1 pt at 11 pt where Word measures 27.5 pt;
+/// the waw's GPOS kern pair is −300 font units. The full Table-13 label measured 220.4 pt
+/// where Word measures 215.4 pt.)
+#[test]
+fn arabic_shaping_kerns_like_uniscribe() {
+    crate::test_fonts();
+    // Simplified Arabic, installed on the system (round 1); skip if absent — the layout test
+    // database holds only the bundled fonts, so the face is added here explicitly.
+    let Ok(data) = std::fs::read("/usr/share/fonts/truetype/simplified-arabic/simpo.ttf") else {
+        eprintln!("skipped: Simplified Arabic not installed");
+        return;
+    };
+    wordcraft_fonts::FontDb::global().add_font(data);
+    use wordcraft_doc::props::CharProps;
+    let width = |kern: Option<f32>| {
+        let mut d = Document::new();
+        let chr = CharProps { size: Some(11.0), font_cs: Some("Simplified Arabic".into()), size_cs: Some(11.0), kern, ..Default::default() };
+        d.body = vec![wordcraft_doc::para_block(wordcraft_doc::Paragraph::with_text("التواصل", chr))];
+        let l = lay(&d);
+        let para = l.pages[0].items.iter().find_map(|it| if let Placed::Lines { para, .. } = it { Some(para.clone()) } else { None }).unwrap();
+        para.clusters.iter().map(|c| c.adv).sum::<f32>()
+    };
+    // No "Kerning for fonts" in the document (kern 0.0, as in the thesis, which has no w:kern):
+    // Latin would not kern, but the Arabic GPOS kern still applies (Word measures 27.5 pt at
+    // 11 pt; unkerned it is 29.1 pt).
+    let w = width(Some(0.0));
+    assert!((w - 27.5).abs() < 0.5, "التواصل at 11 pt without w:kern: {w} (Word 27.5, unkerned 29.1)");
+    // And setting Kerning for fonts does not change Arabic shaping: the GPOS kern is not gated
+    // on that setting.
+    assert!((width(Some(1.0)) - w).abs() < 0.01, "w:kern does not change Arabic shaping");
+}
+
 /// Word kerns a run only when Kerning for fonts (`w:kern`) is set and the font is at least that
 /// size; WordCraft kerned everything, so its lines held more text than Word's (measured in Word for
 /// Windows with Calibri at 14 pt: no `w:kern`, `w:kern="0"` and a threshold above the size are

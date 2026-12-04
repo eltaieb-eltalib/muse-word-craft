@@ -498,7 +498,13 @@ impl<'a> Builder<'a> {
                     c
                 }
             };
-            // The shaper kerns by default; Word kerns only when Kerning for fonts covers the size.
+            // The shaper kerns by default; Word kerns Latin only when Kerning for fonts covers
+            // the size. Complex-script shaping is different: Uniscribe applies the GPOS `kern`
+            // lookups as part of shaping, unconditionally — it is not the optional "Kerning for
+            // fonts" setting. Turning `kern` off for Arabic therefore measures every kerned
+            // pair at its full hmtx advance (round 5: ~2.6% too wide; the waw in "التواصل"
+            // alone is +300 font units). So a complex-script run always lets the shaper kern;
+            // only a Latin run is gated on `rc.kerned()`.
             // Without `w14:ligatures` the shaper's default (standard and contextual) stays.
             let [kern_off] = no_kern;
             // Khmer shaping builds its syllables (pre-base vowels, stacked signs) in `liga` and
@@ -511,7 +517,7 @@ impl<'a> Builder<'a> {
                 }
                 None => [kern_off; 5],
             };
-            let from = usize::from(rc.kerned());
+            let from = usize::from(rc.kerned() || key.complex);
             let to = if ligatures.is_some() { all.len() } else { 1 };
             let features: &[wordcraft_fonts::Feature] = all.get(from..to).unwrap_or_default();
             // Letters join across a change of font or direction inside the run too.
@@ -549,7 +555,10 @@ impl<'a> Builder<'a> {
                     }
                     self.glyphs.push(Glyph { gid: g.gid, dx: adv + g.x_offset as f32 * k * hscale, dy: g.y_offset as f32 * k });
                     adv += g.x_advance as f32 * k * hscale;
-                    kern = if rc.kerned() && !key.rtl { pair_with_next(g, st.face.advance(g.gid)) * k * hscale } else { 0.0 };
+                    // Record the pair adjustment whenever the shaper kerned — Latin when
+                    // Kerning for fonts covers the size, complex-script always (see above) —
+                    // so a line ending inside a word can give it back (`line_end_kern`).
+                    kern = if rc.kerned() || key.complex { pair_with_next(g, st.face.advance(g.gid)) * k * hscale } else { 0.0 };
                     gi += 1;
                 }
                 let g1 = self.glyphs.len() as u32;
