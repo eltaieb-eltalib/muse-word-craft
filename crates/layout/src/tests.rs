@@ -13452,8 +13452,10 @@ fn bulgarian_text_is_hyphenated_by_its_own_rules() {
 
 /// Spaces and tabs never make a line taller in Word, whatever their size (measured in Word for
 /// Windows: 9 pt text with 11–20 pt tabs, spaces and ideographic spaces kept the 9 pt line; a
-/// line of only big spaces took the paragraph mark's height; a big letter or no-break space did
-/// grow it). Tables of contents with big tab runs were a third taller than Word's.
+/// line of only big spaces took its own spaces' height, not the paragraph mark's — a 36 pt mark
+/// over 14 pt text does not make the spaces' line 36 pt tall, measured on the cover's year line;
+/// a big letter or no-break space did grow it). Tables of contents with big tab runs were a third
+/// taller than Word's.
 #[test]
 fn spaces_and_tabs_do_not_make_a_line_taller() {
     crate::test_fonts();
@@ -13483,6 +13485,37 @@ fn spaces_and_tabs_do_not_make_a_line_taller() {
     }
     assert!(pitch("x", &big) > plain + 5.0, "a 20 pt letter does make it taller");
     assert!(pitch("\u{A0}", &big) > plain + 5.0, "so does a no-break space");
+}
+
+/// A line of only spaces takes its own spaces' height, not the paragraph mark's: a 36 pt mark
+/// over 14 pt text must not make the spaces' line 36 pt tall. Measured in Word on the cover's
+/// year line, whose spaces' line is the 14 pt text's height while the mark is 36 pt.
+#[test]
+fn a_line_of_only_spaces_takes_the_spaces_height_not_the_marks() {
+    crate::test_fonts();
+    use wordcraft_doc::props::CharProps;
+    let small = CharProps { size: Some(9.0), ..Default::default() };
+    let height = |mark: CharProps| {
+        let mut d = Document::new();
+        d.body = (0..3)
+            .map(|i| {
+                let mut p = if i == 1 {
+                    wordcraft_doc::Paragraph::with_text("          ", small.clone())
+                } else {
+                    wordcraft_doc::Paragraph::with_text(&format!("L{i}"), small.clone())
+                };
+                p.props = ParaProps { space_before: Some(0.0), space_after: Some(0.0), ..Default::default() };
+                p.mark = mark.clone();
+                wordcraft_doc::para_block(p)
+            })
+            .collect();
+        let l = lay(&d);
+        l.caret(&Pos::body(2, 0)).unwrap().top - l.caret(&Pos::body(1, 0)).unwrap().top
+    };
+    let plain = height(small.clone());
+    let big_mark = CharProps { size: Some(36.0), ..Default::default() };
+    let big = height(big_mark);
+    assert!((big - plain).abs() < 0.01, "a 36 pt mark must not raise a spaces-only line: {big} vs {plain}");
 }
 
 /// A list label taller than its text makes the first line taller above the baseline only: Word

@@ -226,6 +226,70 @@ impl Highlight {
 /// The text size, in points, of a run whose size no style or default sets.
 pub const DEFAULT_FONT_SIZE: f32 = 11.0;
 
+/// A theme font slot (ST_Theme, ISO/IEC 29500-1 §17.18.96): which of the theme's major
+/// (headings) or minor (body) fonts, for which script. Mirrors craft-libs' `ThemeFont` field
+/// for field, including its serde names (`majorBidi`…), so the docx bridge carries the slot
+/// through its JSON conversion unchanged. One byte, where a string took 24 in every `CharProps`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ThemeFont {
+    MajorEastAsia,
+    MajorBidi,
+    MajorAscii,
+    MajorHAnsi,
+    MinorEastAsia,
+    MinorBidi,
+    MinorAscii,
+    MinorHAnsi,
+}
+
+impl ThemeFont {
+    const ALL: [ThemeFont; 8] = [
+        ThemeFont::MajorEastAsia,
+        ThemeFont::MajorBidi,
+        ThemeFont::MajorAscii,
+        ThemeFont::MajorHAnsi,
+        ThemeFont::MinorEastAsia,
+        ThemeFont::MinorBidi,
+        ThemeFont::MinorAscii,
+        ThemeFont::MinorHAnsi,
+    ];
+
+    /// The slot's OOXML name (`minorHAnsi`…).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ThemeFont::MajorEastAsia => "majorEastAsia",
+            ThemeFont::MajorBidi => "majorBidi",
+            ThemeFont::MajorAscii => "majorAscii",
+            ThemeFont::MajorHAnsi => "majorHAnsi",
+            ThemeFont::MinorEastAsia => "minorEastAsia",
+            ThemeFont::MinorBidi => "minorBidi",
+            ThemeFont::MinorAscii => "minorAscii",
+            ThemeFont::MinorHAnsi => "minorHAnsi",
+        }
+    }
+
+    /// The slot named `s` (`None` for any other value).
+    pub fn parse(s: &str) -> Option<ThemeFont> {
+        ThemeFont::ALL.into_iter().find(|t| t.as_str() == s)
+    }
+
+    /// Whether the slot picks one of the theme's major (heading) fonts.
+    pub fn is_major(self) -> bool {
+        matches!(self, ThemeFont::MajorEastAsia | ThemeFont::MajorBidi | ThemeFont::MajorAscii | ThemeFont::MajorHAnsi)
+    }
+
+    /// Whether the slot is one of Latin text's (`w:asciiTheme`, `w:hAnsiTheme`).
+    pub fn is_latin(self) -> bool {
+        matches!(self, ThemeFont::MajorAscii | ThemeFont::MajorHAnsi | ThemeFont::MinorAscii | ThemeFont::MinorHAnsi)
+    }
+
+    /// Whether the slot is one of complex-script text's (`w:cstheme`).
+    pub fn is_bidi(self) -> bool {
+        matches!(self, ThemeFont::MajorBidi | ThemeFont::MinorBidi)
+    }
+}
+
 /// Character formatting (direct or in a style). `None` = inherit.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -325,10 +389,19 @@ pub struct CharProps {
     /// Complex-script font (Arabic, Persian, Hebrew…; OOXML `w:rFonts/@w:cs`). `None` = `font`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub font_cs: Option<String>,
+    /// Complex-script theme font slot (OOXML `w:rFonts/@w:cstheme`, e.g. `majorBidi`): the
+    /// theme font Word resolves for this run's line height, over the named `font_cs` (which
+    /// still draws the glyphs). `None` = no theme slot; the named font sets the line height.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_cs_theme: Option<ThemeFont>,
     /// East Asian font (Chinese, Japanese and Korean text; OOXML `w:rFonts/@w:eastAsia`). `None` =
     /// inherit, then `font`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub font_ea: Option<String>,
+    /// East Asian theme font slot (OOXML `w:rFonts/@w:eastAsiaTheme`): kept for the round trip
+    /// (Word resolves it when it lays the text out); layout does not resolve it yet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_ea_theme: Option<ThemeFont>,
     /// Complex-script size, points (`w:szCs`). `None` leaves the inherited value unchanged.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub size_cs: Option<f32>,
@@ -509,7 +582,7 @@ impl CharProps {
     }
 
     fn minus_script_style(&mut self, base: &CharProps) {
-        drop_same_fields!(self, base; cs, font_cs, font_ea, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
+        drop_same_fields!(self, base; cs, font_cs, font_cs_theme, font_ea, font_ea_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
     }
 
     fn minus_document_marks(&mut self, base: &CharProps) {
@@ -540,7 +613,7 @@ impl CharProps {
     }
 
     fn overlay_script_style(&mut self, patch: &CharProps) {
-        overlay_fields!(self, patch; cs, font_cs, font_ea, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
+        overlay_fields!(self, patch; cs, font_cs, font_cs_theme, font_ea, font_ea_theme, size_cs, bold_cs, italic_cs, lang_bidi, lang_ea, east_asian_layout);
     }
 
     fn overlay_document_marks(&mut self, patch: &CharProps) {

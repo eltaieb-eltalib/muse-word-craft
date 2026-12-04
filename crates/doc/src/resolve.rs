@@ -68,6 +68,18 @@ pub struct ResolvedChar {
     pub cs: bool,
     /// Complex-script font, size, bold and italic (Arabic, Persian, Hebrew… text).
     pub font_cs: String,
+    /// Complex-script theme font slot (`w:cstheme`), when the run names one: the theme font
+    /// Word resolves for this run's line height, over `font_cs` (which still draws the glyphs).
+    #[serde(default)]
+    pub font_cs_theme: Option<crate::props::ThemeFont>,
+    /// Complex-script theme font slot the run itself carries (`w:cstheme` in the run's own
+    /// `w:rPr`), before any style or document-default overlay: the only one Word uses for the
+    /// line height. A run that merely inherits `w:cstheme` — from `w:docDefaults` (this thesis:
+    /// `minorBidi` for every run) or from a paragraph or character style (its headings:
+    /// `majorBidi`) — keeps its named font's line height in Word, so the theme line face
+    /// follows this field, not the resolved `font_cs_theme`.
+    #[serde(default)]
+    pub font_cs_theme_direct: Option<crate::props::ThemeFont>,
     /// East Asian font (Chinese, Japanese and Korean text), when one is set.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub font_ea: Option<String>,
@@ -77,7 +89,7 @@ pub struct ResolvedChar {
 }
 
 impl ResolvedChar {
-    fn from(c: &CharProps) -> ResolvedChar {
+    fn from(c: &CharProps, font_cs_theme_direct: Option<crate::props::ThemeFont>) -> ResolvedChar {
         ResolvedChar {
             // A symbol character is shown in its own font (`w:sym`), whatever the run's font.
             font: c.shown_font().map(str::to_string).unwrap_or_else(|| crate::styles::BODY_FONT.to_string()),
@@ -116,6 +128,8 @@ impl ResolvedChar {
             rtl: c.rtl.unwrap_or(false),
             cs: c.cs.unwrap_or(false),
             font_cs: c.font_cs.clone().or_else(|| c.font.clone()).unwrap_or_else(|| crate::styles::BODY_FONT.to_string()),
+            font_cs_theme: c.font_cs_theme,
+            font_cs_theme_direct,
             font_ea: c.font_ea.clone(),
             size_cs: c.size_cs.or(c.size).unwrap_or(crate::props::DEFAULT_FONT_SIZE).clamp(1.0, 1638.0),
             // A run marked complex script (`w:cs`) is bold and italic only by `w:bCs` and `w:iCs`:
@@ -443,7 +457,7 @@ impl StyleSheet {
         let mut direct = c.clone();
         direct.style = None;
         cp.overlay(&direct);
-        ResolvedChar::from(&cp)
+        ResolvedChar::from(&cp, c.font_cs_theme)
     }
 }
 
@@ -547,6 +561,43 @@ mod tests {
         assert_eq!(c.size, 12.0);
         let unknown = s.resolve_char(Some("NoSuchStyle"), &CharProps::default());
         assert_eq!(unknown.size, 12.0);
+    }
+
+    /// Only a run's own `w:cstheme` counts for the theme line height (measured in Word): a run
+    /// that merely inherits one — from the document defaults or from a paragraph style — keeps
+    /// its named font's line height. The resolved slot still carries the inherited value; the
+    /// direct slot is `None` unless the run itself names one.
+    #[test]
+    fn only_a_runs_own_cstheme_counts_for_the_line_height() {
+        use crate::props::ThemeFont;
+        let mut s = StyleSheet::builtin();
+        // The document defaults name `minorBidi` for every run (as this thesis's do).
+        s.default_chr.font_cs_theme = Some(ThemeFont::MinorBidi);
+        // A heading style names `majorBidi`.
+        s.styles.push(crate::styles::Style {
+            id: "Head".into(),
+            based_on: Some("Normal".into()),
+            chr: CharProps { font_cs_theme: Some(ThemeFont::MajorBidi), ..Default::default() },
+            ..Default::default()
+        });
+        // A run with no `cstheme` of its own: the resolved slot is the inherited one, the
+        // direct slot is empty.
+        let inherited = s.resolve_char(None, &CharProps::default());
+        assert_eq!(inherited.font_cs_theme, Some(ThemeFont::MinorBidi));
+        assert_eq!(inherited.font_cs_theme_direct, None);
+        // The same run in a heading paragraph: the resolved slot is the style's, the direct
+        // slot is still empty.
+        let from_style = s.resolve_char(Some("Head"), &CharProps::default());
+        assert_eq!(from_style.font_cs_theme, Some(ThemeFont::MajorBidi));
+        assert_eq!(from_style.font_cs_theme_direct, None);
+        // A run that names `majorBidi` itself: both slots carry it.
+        let direct = s.resolve_char(Some("Head"), &CharProps { font_cs_theme: Some(ThemeFont::MajorBidi), ..Default::default() });
+        assert_eq!(direct.font_cs_theme, Some(ThemeFont::MajorBidi));
+        assert_eq!(direct.font_cs_theme_direct, Some(ThemeFont::MajorBidi));
+        // And a run that names `minorBidi` itself over a heading style: the direct slot wins.
+        let direct_minor = s.resolve_char(Some("Head"), &CharProps { font_cs_theme: Some(ThemeFont::MinorBidi), ..Default::default() });
+        assert_eq!(direct_minor.font_cs_theme, Some(ThemeFont::MinorBidi));
+        assert_eq!(direct_minor.font_cs_theme_direct, Some(ThemeFont::MinorBidi));
     }
 
     #[test]

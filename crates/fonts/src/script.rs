@@ -18,6 +18,21 @@ fn real_script(c: char) -> Option<Script> {
     }
 }
 
+/// The ISO 15924 script of the first character of `text` that has one (spaces, punctuation,
+/// digits, combining marks and joiners take the script of the text around them): `"Arab"` for
+/// Arabic text, `"Hebr"` for Hebrew, `"Latn"` for Latin. `None` when no character has a script.
+/// Used to pick a theme font for a run (`w:cstheme`): the theme names its font per script.
+pub fn theme_script(text: &str) -> Option<&'static str> {
+    text.chars()
+        .find_map(|c| match c.script() {
+            Script::Common | Script::Inherited | Script::Unknown => None,
+            // Japanese and Chinese mix these within a word: one run.
+            Script::Hiragana | Script::Katakana | Script::Bopomofo => Some(Script::Han),
+            s => Some(s),
+        })
+        .map(|s| s.short_name())
+}
+
 /// Whether `c` belongs to a script whose letters join their neighbours (Arabic, Syriac, Mongolian…),
 /// so a letter's form depends on the text on either side of it.
 pub fn joins_cursively(c: char) -> bool {
@@ -205,6 +220,16 @@ mod tests {
         // Japanese kana and kanji stay together.
         assert_eq!(script_runs("日本語のテキスト").len(), 1);
         assert_eq!(script_runs(""), vec![0..0]);
+    }
+
+    #[test]
+    fn theme_script_is_the_first_real_script_of_the_text() {
+        assert_eq!(theme_script("بسم الله"), Some("Arab"));
+        assert_eq!(theme_script("  2026م"), Some("Arab"));
+        assert_eq!(theme_script("שלום"), Some("Hebr"));
+        assert_eq!(theme_script("Hello"), Some("Latn"));
+        assert_eq!(theme_script(" 123 "), None);
+        assert_eq!(theme_script(""), None);
     }
 
     #[test]

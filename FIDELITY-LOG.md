@@ -5,6 +5,51 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 4: Phase 10 theme plumbing + paragraph-mark spaces line — DONE, cover spill CLOSED
+
+Report: `fixes-round4.md`. WordCraft now renders the SM thesis at **101 pp
+vs Word's 100 pp (SSIM mean 0.8456, r7)** — down from 102 pp. The year
+"2026م" is back on p1 (r7 p1: 56 words, same as Word; year y0=693.71,
+bottom within 0.45 pt of Word's). The remaining +1 is the Ch2 split at
+Word p42 → WC [42,43] (shaping width, next).
+
+**Fix A — theme plumbing:** `font_cs_theme` carried from craft-libs through
+the docx bridge into `CharProps` (serde-identical enums, no bridge code
+needed); a run's line-height font resolves through the theme
+(`majorBidi` → Times New Roman for Arabic) when it carries `cstheme` —
+**line height only**, glyphs stay in the explicit `cs` font. New
+`crates/doc/src/theme.rs` (theme fonts from passthrough, mirrors
+craft-libs' `bidi_theme_font`); `line_metrics_no_gap` in fonts (the theme
+line-height path leaves the lineGap out — Word's Basmala is 26.58, not
+27.60); `StyleRun.line_face` in layout. Basmala pitch 45.07 → 38.78 pt
+(Word 38.88); supervisor baseline −30.82 pt, exactly round 3's predicted
+excess. **Trap found and fixed:** `w:cstheme` is inherited (docDefaults
+minorBidi + 22 majorBidi in styles) — the first render came out 77 pp
+because every run got a theme line font. Only a run's OWN `w:cstheme`
+counts (`font_cs_theme_direct`); a test guards it and fails on the
+resolved slot. Documented limitation: `bidi_script`/themeFontLang is not
+in the model (craft-libs change needed, not vendored); script is derived
+from the run's text.
+
+**Fix B — paragraph-mark spaces line:** the theme fix alone did not close
+the spill — p11's spaces-only first line was 41.40 pt in WC vs ~16.64 pt
+in Word. p11's paragraph mark is 36 pt while its runs are 14 pt (anomalous;
+all other paragraphs' marks match their runs). `extents()` fell back to the
+mark's height for any text-less line; corrected rule: a spaces-only line
+takes its own spaces'/tabs' height, the mark only for a line with no
+clusters at all. New test fails without the fix (verified by stash).
+
+**Re-measurement (Phase 11 way, alignment regenerated for 101 pp, 0
+disputed pages):** SSIM 0.8450 → 0.8456; median |dx| 43.18 → 33.49 pt,
+|dy| 24.83 unchanged; cover SSIM 0.8746 → 0.9118, dy 11.84 → 1.83; worst 5
+pages identical to r5 (table/shaping pages untouched). Drift now 0 to
+Word 42, +1 after (was +2).
+
+**Checks:** fmt clean; clippy clean (doc/fonts/layout); layers OK (19
+crates); doc 356 passed, fonts 148 passed (1 ignored), layout 906 passed
++ 3 pre-existing hyphenation failures (craft-i18n data missing) + 1 new
+spaces test. Release build 14m 10s, binary 78,765,128 B.
+
 ## 2026-12-04 — Fixes round 3: line/page breaking + table geometry — DONE (measurement), gap NOT closed
 
 No engine code changed. Report: `fixes-round3.md`. The two spills were

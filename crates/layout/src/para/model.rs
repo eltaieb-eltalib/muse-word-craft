@@ -74,6 +74,11 @@ pub struct StyleRun {
     pub synth_bold: bool,
     pub synth_italic: bool,
     pub rc: Arc<ResolvedChar>,
+    /// The face the line height is measured from, when a run's `w:cstheme` resolves through the
+    /// theme (Word gives a 24 pt Basmala in Simplified Arabic the Times New Roman line when the
+    /// run carries `w:cstheme="majorBidi"`): the glyphs stay in `face`; only the line height
+    /// comes from this face. `None` = the line height comes from `face`.
+    pub line_face: Option<FaceRef>,
     /// Line ascent/descent at this size, points.
     pub ascent: f32,
     pub descent: f32,

@@ -178,8 +178,22 @@ impl<'a> Builder<'a> {
         segs
     }
 
+    /// The face a run's line height is measured from, when the run itself carries a `w:cstheme`
+    /// (its own `w:rPr`, not one inherited from a style or the document defaults): the theme
+    /// font for the script of the run's text, with the run's complex-script bold and italic.
+    /// `None` when the run names no theme slot of its own, or the document carries no theme
+    /// fonts. The glyphs stay in the run's named font; only the line height comes from this
+    /// face (see `style`).
+    fn theme_line_face(&self, rc_cs: &Option<Arc<ResolvedChar>>, text: &str) -> Option<FaceRef> {
+        let cs = rc_cs.as_ref()?;
+        let slot = cs.font_cs_theme_direct?;
+        let script = wordcraft_fonts::theme_script(text);
+        let name = self.env.doc.theme_font(slot, script)?;
+        Some(wordcraft_fonts::word::resolve(&name, cs.bold, cs.italic).face)
+    }
+
     /// Style index for a resolved char in `face` (caps-scaled `size` override for small caps).
-    pub(super) fn style(&mut self, rc: &Arc<ResolvedChar>, face_override: Option<FaceRef>, small: bool) -> u32 {
+    pub(super) fn style(&mut self, rc: &Arc<ResolvedChar>, face_override: Option<FaceRef>, small: bool, line_face: Option<FaceRef>) -> u32 {
         let r = wordcraft_fonts::word::resolve(lookup_family(self.env.doc, &rc.font), rc.bold, rc.italic);
         let face = face_override.unwrap_or(r.face);
         // The display list reads every run's format (link target, strike kind, underline colour,
@@ -191,6 +205,7 @@ impl<'a> Builder<'a> {
             let mut h = std::collections::hash_map::DefaultHasher::new();
             (face.id(), small, &rc.font, rc.size.to_bits(), rc.bold, rc.italic, rc.color, rc.highlight, rc.shading).hash(&mut h);
             (rc.underline_color, rc.strike, rc.double_strike, &rc.link, rc.ins, rc.del, rc.hidden).hash(&mut h);
+            line_face.map(|f| f.id()).hash(&mut h);
             h.finish()
         };
         let bucket = self.style_index.entry(key).or_default();
@@ -200,28 +215,39 @@ impl<'a> Builder<'a> {
             if s == small
                 && let Some(st) = self.styles.get(i as usize)
                 && st.face.id() == face.id()
+                && st.line_face == line_face
                 && (Arc::ptr_eq(&st.rc, rc) || *st.rc == **rc)
             {
                 return i;
             }
         }
         let size = rc.draw_size() * if small { 0.8 } else { 1.0 };
-        // A symbol font that isn't installed, or is installed one em tall (Apple's Symbol), takes
-        // the height Word gives it.
-        let (a, d) = match wordcraft_fonts::word::symbol_line(&rc.font, &r) {
-            Some((a, d)) => (a * face.upem, d * face.upem),
-            // A character Times New Roman or its metric twin lacks: the twin lacks more than
-            // Times New Roman ("‒", "₽" in Liberation Serif), so the line is as tall as the run's
-            // font, as with Times New Roman in Word, not as the taller fallback. East Asian text
-            // keeps its face's height.
-            None if face_override.is_some() && is_times_twin(&r.face.family) && !face.is_east_asian() => {
-                let (a, d) = wordcraft_fonts::word::line_metrics(&r.face);
-                let k = face.upem / r.face.upem.max(1.0);
-                (a * k, d * k)
+        // A run whose `w:cstheme` resolves through the theme takes its line height from the theme
+        // font, without the hhea line gap (Word for Windows): the glyphs stay in the run's font.
+        let (a, d, k) = match line_face {
+            Some(lf) => {
+                let (a, d) = wordcraft_fonts::word::line_metrics_no_gap(&lf);
+                (a, d, size as f64 / lf.upem.max(1.0))
             }
-            None => wordcraft_fonts::word::line_metrics(&face),
+            None => {
+                // A symbol font that isn't installed, or is installed one em tall (Apple's Symbol), takes
+                // the height Word gives it.
+                let (a, d) = match wordcraft_fonts::word::symbol_line(&rc.font, &r) {
+                    Some((a, d)) => (a * face.upem, d * face.upem),
+                    // A character Times New Roman or its metric twin lacks: the twin lacks more than
+                    // Times New Roman ("‒", "₽" in Liberation Serif), so the line is as tall as the run's
+                    // font, as with Times New Roman in Word, not as the taller fallback. East Asian text
+                    // keeps its face's height.
+                    None if face_override.is_some() && is_times_twin(&r.face.family) && !face.is_east_asian() => {
+                        let (a, d) = wordcraft_fonts::word::line_metrics(&r.face);
+                        let k = face.upem / r.face.upem.max(1.0);
+                        (a * k, d * k)
+                    }
+                    None => wordcraft_fonts::word::line_metrics(&face),
+                };
+                (a, d, size as f64 / face.upem.max(1.0))
+            }
         };
-        let k = size as f64 / face.upem.max(1.0);
         // A fallback face (letters the requested font lacks) is emboldened or slanted when it has
         // no bold or italic of its own.
         let (synth_bold, synth_italic) = match face_override {
@@ -235,6 +261,7 @@ impl<'a> Builder<'a> {
             synth_bold,
             synth_italic,
             rc: rc.clone(),
+            line_face,
             ascent: (a * k) as f32,
             descent: (d * k) as f32,
             shift: rc.baseline_shift(),
@@ -329,6 +356,16 @@ impl<'a> Builder<'a> {
         // Complex-script characters (Persian, Arabic…) use the run's complex-script font, size,
         // bold and italic.
         let rc_cs: Option<Arc<ResolvedChar>> = text.chars().any(|c| rc.uses_complex(c)).then(|| Arc::new(rc.complex()));
+        // A run that itself carries `w:cstheme` takes its line height from the theme font, not
+        // the named complex-script font: Word gives a 24 pt Basmala in Simplified Arabic the
+        // Times New Roman line (26.58 pt) when the run carries `w:cstheme="majorBidi"`, because
+        // the theme's majorBidi font for Arabic is Times New Roman. A run that merely inherits
+        // `w:cstheme` — from `w:docDefaults` or a style — keeps its named font's line height in
+        // Word (this thesis's headings inherit `majorBidi` from their style and still take the
+        // Simplified Arabic line). The glyphs stay in the named font; only the line height
+        // changes. Resolved once per run (the theme font is the same for the whole run) and
+        // passed to `style` for complex segments only.
+        let theme_line_face = self.theme_line_face(&rc_cs, text);
         let family = lookup_family(self.env.doc, &rc.font);
         let resolved = wordcraft_fonts::word::resolve(family, rc.bold, rc.italic);
         // The requested font is missing when it was substituted, or when another family stands in
@@ -416,7 +453,9 @@ impl<'a> Builder<'a> {
             };
             let rc = &rc;
             let small = key.small;
-            let si = self.style(rc, key.face, small);
+            // The theme line face applies to complex segments only; a Latin segment of the run
+            // keeps its own font's line height.
+            let si = self.style(rc, key.face, small, key.complex.then_some(theme_line_face).flatten());
             let Some(st) = self.styles.get(si as usize).cloned() else { continue };
             let upper = rc.caps || small;
             // All Caps and Small Caps draw a letter's full capital, which can be several
@@ -604,7 +643,7 @@ impl<'a> Builder<'a> {
         self.shape_with(text, start, rc, None, if lv.is_empty() { Dir::Guess } else { Dir::Own(&lv) });
         let added: Vec<Cluster> = self.clusters.drain(before..).collect();
         let Some(first) = added.first() else {
-            let si = self.style(rc, None, false);
+            let si = self.style(rc, None, false, None);
             let g = self.glyphs.len() as u32;
             self.clusters.push(Cluster {
                 start,
@@ -709,7 +748,7 @@ impl<'a> Builder<'a> {
         let (g0, g1) = if g0 <= g1 { (g0, g1) } else { (g, g) };
         let style = match added.iter().find(|c| c.kind == ClKind::Text) {
             Some(c) => c.style,
-            None => self.style(rc, None, false),
+            None => self.style(rc, None, false, None),
         };
         let k = self.clusters.len();
         if !text.is_empty() {

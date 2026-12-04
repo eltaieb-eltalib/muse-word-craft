@@ -470,13 +470,28 @@ impl<'e> Breaker<'e> {
         let mut ex = Extents { asc: 0.0, desc: 0.0, obj_asc: 0.0, obj_desc: 0.0, text: false, single: 0.0 };
         let mut any = false;
         let dropped = pl.drop_cap.map_or(0, |d| d.0);
+        // The tallest spaces and tabs on the line, for a line of only them: Word sizes such a
+        // line by its own spaces and tabs, not by the paragraph mark — a 36 pt mark over 14 pt
+        // text does not make the spaces' line 36 pt tall (the cover's year line: Word's spaces
+        // line is the 14 pt text's height, WordCraft's took the mark's and pushed the year over
+        // the page). Spaces and tabs still never make a line taller than its text.
+        let (mut space_asc, mut space_desc) = (0.0f32, 0.0f32);
         for (k, c) in pl.clusters.get(c0..c1).into_iter().flatten().enumerate() {
             // Spaces and tabs never make a line taller, whatever their size: Word sizes a line by
-            // its other characters (a line of only them takes the paragraph mark's), measured in
-            // Word for Windows with 9 pt text and 11–20 pt tabs, spaces and ideographic spaces.
+            // its other characters (a line of only them takes its own spaces' and tabs' height),
+            // measured in Word for Windows with 9 pt text and 11–20 pt tabs, spaces and
+            // ideographic spaces.
             // Floating and hidden drawings have no inline extent; their anchor font takes no height.
             let anchor = matches!(c.kind, ClKind::Object(_)) && c.adv == 0.0 && c.obj_h == 0.0;
-            if matches!(c.kind, ClKind::Marker | ClKind::Space | ClKind::Tab) || anchor || c0 + k < dropped {
+            if matches!(c.kind, ClKind::Marker) || anchor || c0 + k < dropped {
+                continue;
+            }
+            if matches!(c.kind, ClKind::Space | ClKind::Tab) {
+                if let Some(st) = pl.styles.get(c.style as usize) {
+                    let (a, d) = st.line_extent();
+                    space_asc = space_asc.max(a);
+                    space_desc = space_desc.max(d);
+                }
                 continue;
             }
             let Some(st) = pl.styles.get(c.style as usize) else { continue };
@@ -517,7 +532,14 @@ impl<'e> Breaker<'e> {
             // descent) and a check box. A line break ending the line is no text.
             ex.text |= math || check_box || !matches!(c.kind, ClKind::Object(_) | ClKind::LineBreak | ClKind::PageBreak | ClKind::ColumnBreak);
         }
-        if (!any || (ex.asc == 0.0 && ex.desc == 0.0))
+        // A line of only spaces and tabs takes their own height (above); only a line with no
+        // clusters at all — an empty paragraph or the empty line after a final break — takes the
+        // paragraph mark's height. The mark's size never inflates a line that has runs.
+        if (!any || (ex.asc == 0.0 && ex.desc == 0.0)) && (space_asc > 0.0 || space_desc > 0.0) {
+            ex.asc = space_asc;
+            ex.desc = space_desc;
+            ex.single = space_asc + space_desc;
+        } else if (!any || (ex.asc == 0.0 && ex.desc == 0.0))
             && let Some(st) = pl.styles.get(self.mark_style as usize)
         {
             ex.asc = st.ascent;
