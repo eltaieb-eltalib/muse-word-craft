@@ -5,6 +5,55 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 3: line/page breaking + table geometry — DONE (measurement), gap NOT closed
+
+No engine code changed. Report: `fixes-round3.md`. The two spills were
+root-caused precisely by measurement; both need work that is not a small
+layout fix. WordCraft still renders the thesis at **102 pp vs Word's 100 pp
+(SSIM mean 0.8450, r5)**.
+
+**Cover spill (year "2026م" alone on WC p2): theme font for line height.**
+Only 3 cover lines differ, all by the same ratio — Word uses Times New Roman
+metrics (1.107×), WC uses Simplified Arabic (1.658×): Basmala 24pt Word 26.57
+vs WC 39.79 (TNR (1825+443)/2048×24 = 26.578, exact); إعداد الطالبة: and
+إشراف: 16pt Word 17.7 vs WC 26.5. Excess +30.7 pt (cover excess ≈27 pt).
+The three paragraphs are exactly the ones whose runs carry
+`w:cstheme="majorBidi"`; the theme's `majorBidi` for script `Arab` is Times
+New Roman. Rule measured: a run with `cstheme` resolves its line-height font
+through the theme, overriding the explicit `cs`; a run with only explicit `cs`
+uses that font (p10's mark alone has `cstheme` but its runs do not, and Word
+uses SimpArab). Only 8 of 314 paragraphs carry `cstheme`. craft-libs already
+parses `font_cs_theme` and has `bidi_theme_font`, but the theme is not in the
+model and wordcraft-doc's `CharProps` has no `font_cs_theme` field — so the
+fix needs **Phase 10 plumbing** (carry it through the bridge, resolve via the
+theme, use for line height only; glyphs stay in the explicit `cs` font).
+Ruled out: mixed-size runs (cover-exact vs clean-Basmala docx identical),
+the ":" as a separate line (WC's own layout dump shows "إعداد الطالبة:" on
+one line; the ":" bbox split is a pdftotext grouping artefact — the ":"
+glyph is short, so its ink top sits 7.23 pt lower), font-file difference
+(Linux simpo.ttf 124,628 B v5.92 = VM copy).
+
+**Ch2 split (Word p42 → WC [43,44]) and table pages: shaping width.**
+WC fits 12.19 vs Word's 13.44 words/line in Ch2 body (~9% fewer). Tbl 13
+(Cronbach, worst page p91 SSIM 0.6844): columns are **correct** — `tblLayout`
+fixed, grid [227, 85, 113] pt matches the data rows' tcW; only the header
+row's equal-thirds tcW is stale, and `apply_cell_widths` correctly keeps the
+grid (do not "fix" it). The label wraps because WC measures it 220.4 pt vs
+Word's 215.4 pt against 216.2 pt available (column 227 − default 5.4 pt
+margins/side); Word has 0.8 pt spare, WC is 4.2 pt over. Word-by-word the
+Arabic is ~2.6% wider in WC (worst "التواصل" +1.6 pt, +5.8%); gaps match.
+Shared root cause: **harfrust vs Uniscribe advances for the same font file**.
+Also noted: a single unexplained extra 10.0 pt pitch at the top of WC p43
+(L0→L1 49.79 vs 39.79 elsewhere); `line_metrics` lineGap left unchanged
+(Simplified Arabic gap is 0, so it cannot move this thesis, and the
+Word-on-macOS basis of the existing test is unresolved).
+
+Next: (1) Phase 10 theme plumbing — closes the cover spill (+1 page);
+(2) shaping-width investigation (start with "التواصل") — closes the Ch2
+split and the table pages; (3) the 10 pt anomaly at WC p43. Re-render and
+re-measure the Phase 11 way after each fix. Reference files verified
+unchanged by md5 (docx 99c2d9b9…, Word PDF bc2d013b…).
+
 ## 2026-12-04 — Fixes round 2: kashida justification (Phase 7 core) — DONE, gap NOT closed
 
 Commit `0045a9e` (431 files). Implemented kashida-aware justification:
