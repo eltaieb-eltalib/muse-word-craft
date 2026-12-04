@@ -5,6 +5,35 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-04 — Fixes round 2: kashida justification (Phase 7 core) — DONE, gap NOT closed
+
+Commit `0045a9e` (431 files). Implemented kashida-aware justification:
+new `crates/layout/src/para/kashida.rs` (joining-type table from Unicode
+ArabicShaping.txt), `justify_line` rewritten to give slack to kashida
+first (even split, capped per position), then the rest to spaces; rendered
+as a `Draw::Fill` rectangle (not a glyph) so the justification kashida
+does not pollute the PDF text layer (the glyph version fragmented the
+text layer ~3×).
+
+**Honest result: the +2 gap did NOT close.** r5 = 102 pp (same as r3),
+SSIM mean 0.8450 (r3: 0.8458), drift identical, same worst 5 pages.
+Measured BEFORE coding: **Word 2013 does NOT use kashida in this
+thesis** — only 2 tatweels in its 100-page PDF, both source text;
+inter-word gaps Word 5.55 pt vs WordCraft 5.51 pt (identical — spaces
+carry all slack). Kashida redistributes slack *within* a line; it cannot
+change line breaking (breaking runs on natural widths before
+justification). For this thesis kashida moves WordCraft *away* from Word
+(Word stretches spaces to 5.37 pt; kashida narrows them to 4.88 pt) — the
+space-only behaviour of r3 was already the Word-matching behaviour here.
+Kashida is a real capability for documents whose Word rendering actually
+uses it; it is not a fix for this thesis.
+Remaining +2: cover-year "2026م" spill (WC p2) + one Ch2 split at Word
+p42 → WC [43,44]. Next: line-breaking / page-breaking at those two
+boundaries, and table geometry — not justification.
+Checks: fmt, clippy, layers clean; `cargo test -p wordcraft-layout`:
+906 passed, 3 failed (pre-existing, verified by stashing), 2 ignored.
+Reference files verified unchanged by md5.
+
 ## 2026-12-04 — GitHub push (this repo)
 
 - Repository created: `eltaieb-eltalib/muse-word-craft` (private).
