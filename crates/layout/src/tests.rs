@@ -15015,6 +15015,21 @@ fn chunk_first_baseline_snaps_to_the_grid() {
     // floor, so it takes the floor (90.74), not the drop (90.62).
     let shift = chunk_baseline_shift(90.84, pitch, asc, desc);
     assert!((90.84 + shift - 90.74).abs() < 0.01, "p47 should snap to 90.74, got {}", 90.84 + shift);
+    // p91 (round 31): an 11 pt body line — pitch 20.970, ascent 12.977, descent 5.258
+    // (Simplified Arabic 11 pt, reached when a run sets `w:sz` but no `w:szCs`, so the
+    // size falls back to the Normal style's 11 pt). Its ascent remainder (0.017) and
+    // descent remainder (0.098) sit just outside the round-28 bands, yet Word drops it
+    // (WC 251.329, floor 251.30, Word 251.21): the widened bands must drop it, landing
+    // on 251.18 — 0.03 above Word, where the floor alone left it 0.09 below.
+    assert!(first_baseline_drops(20.970, 12.977, 5.258, 0.029), "the 11 pt line should drop");
+    let shift = chunk_baseline_shift(251.329, 20.970, 12.977, 5.258);
+    assert!((251.329 + shift - 251.18).abs() < 0.01, "p91 should snap to 251.18, got {}", 251.329 + shift);
+    // ... but a Bold 16 line must NOT drop: its descent remainder (0.047) sits just
+    // below the descent band's lower edge, and Word takes the floor there (thesis p12:
+    // WC 90.875, floor 90.86, Word 90.86).
+    assert!(!first_baseline_drops(39.902, 18.875, 7.727, 0.015), "the Bold 16 line should take the floor");
+    let shift = chunk_baseline_shift(90.875, 39.902, 18.875, 7.727);
+    assert!((90.875 + shift - 90.86).abs() < 0.01, "Bold 16 should snap to 90.86, got {}", 90.875 + shift);
 }
 
 /// A table cell's first baseline snaps to Word's 0.12 pt grid, dropping one step

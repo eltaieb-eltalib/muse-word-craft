@@ -5,6 +5,31 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-05 — Round 31: the body DROP rule, re-derived for 11 pt lines (p91 body FIXED); gate test REVERTED
+
+Report: `fixes-round31.md`. **One engine fix, shipped (engine r55). r55 vs r53: mean SSIM
+0.9818 → 0.9821 (+0.0003), median 0.9798 → 0.9804, min 0.9565 → 0.9626 (p91, +0.0061);
+median |dy| 0.08 → 0.07 pt; pixdiff mean 1.471 → 1.451. 8 pages improved >0.002,
+0 regressed >0.002. Page count stays 100 pp.** Rule C widens the body DROP bands to
+include 11 pt lines — ascent (0.02, 0.08) → (0.01, 0.08), descent (0.05, 0.09) →
+(0.05, 0.10) — after a correction to Round 30: p91's body text is SA11 1.15×, not SA16
+1.5× (para 698 sets `w:sz` but no `w:szCs`, so the size falls back to the Normal
+style's 11 pt). The widened edges sit in observed gaps (fits, not laws); the descent
+lower edge stays 0.05 because Bold 16 (desc_mod 0.047) floors in Word, and a
+pitch+vmod-only rule was rejected (would drop ~45 Bold 16 chunks). **Table 12's "(…)"
+second lines (+1.9–2.0) are a glyph-box difference, not a baseline error** — digits
+match exactly, baselines within 0.2 pt, only Word's Arial paren box (12.31 pt) vs WC's
+Liberation Sans box (10.32 pt) differs; no layout fix exists, recorded as a
+font-substitution residual. **Gate test (r54) REVERTED**: `rp.bidi → rp.bidi ||
+bidi_rtl` alone reproduces r52 exactly (p4 +0.0039, p100 −0.0026). Known miss: rule C
+over-fires on two centered figure captions (p83/p84, +0.02 → −0.10; discriminator is
+`jc=center` vs `jc=both`, Round 32 lead). p87/p88 unchanged (0.9712/0.9717): parens
++1.95, cell first lines +0.14. Host incident: a VM replacement wiped all host fonts
+mid-round; the first r55 render came out 109 pp (fallback fonts), fonts reinstalled
+from `~/workspace/fonts/` and re-rendered at 100 pp. Layout suite 932 passed / 3
+pre-existing hyphenation failures; fmt/clippy/layers clean. Release binary md5
+`4619304fbd5ae9fb35a2017179c05cfb`.
+
 ## 2026-12-05 — Round 30: the cell DROP rule, re-derived (p91, p86, p82 FIXED)
 
 Report: `fixes-round30.md`. **One engine fix, shipped (engine r53). r53 vs r51: mean SSIM

@@ -284,9 +284,24 @@ const GRID_PHASE: f32 = 0.02;
 /// baselines sit at vmod 0.09–0.11), while p72, p66 and p50 drop at vmod 0.00–0.02 and the
 /// probe drops at 0.020 and 0.050. The 0.06 threshold is the cell midpoint, inside the
 /// observed gap (0.050, 0.090); it is a fit to that gap, not a derived law.
+///
+/// Round 31 widens the bands to include 11 pt lines: an 11 pt body line (pitch 20.970,
+/// ascent 12.977, descent 5.258 — the Simplified Arabic 11 pt metrics, reached when a
+/// run sets `w:sz` but no `w:szCs`, so the size falls back to the Normal style's 11 pt)
+/// has ascent remainder 0.017 and descent remainder 0.098, just outside the old bands,
+/// yet Word drops it (thesis p91, paragraph 698: WC 251.329, floor 251.30, Word 251.21).
+/// The widened edges sit in observed gaps: the ascent lower edge 0.01 is below the 11 pt
+/// 0.017 and above nothing in the data (no measured remainder falls in (0, 0.017)); the
+/// descent upper edge 0.10 is above the 11 pt 0.098 and below the next value, 0.105 (a
+/// 36 pt line whose ascent remainder 0.109 is outside the band anyway). The descent
+/// lower edge stays at 0.05: a Bold 16 line (descent 7.727, remainder 0.047) sits just
+/// below it and Word takes the floor there (thesis p12/p15, WC 90.875, floor 90.86,
+/// Word 90.86) — widening the lower edge would drop those ~45 bold chunks. The
+/// probe28c fit is unchanged (22/24; the two misses are the UPPER cases, which no
+/// floor/drop rule handles).
 pub(crate) fn first_baseline_drops(pitch: f32, asc: f32, desc: f32, vmod: f32) -> bool {
     let m = |v: f32| v.rem_euclid(LINE_GRID);
-    m(pitch) > 0.06 && (0.02..0.08).contains(&m(asc)) && (0.05..0.09).contains(&m(desc)) && vmod < LINE_GRID / 2.0
+    m(pitch) > 0.06 && (0.01..0.08).contains(&m(asc)) && (0.05..0.10).contains(&m(desc)) && vmod < LINE_GRID / 2.0
 }
 
 /// The render-time baseline shift that puts a chunk's first baseline on Word's grid: the
