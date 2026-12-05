@@ -101,12 +101,13 @@ fn is_special(c: char) -> bool {
 /// The paragraph's formatting: its style's, the table's and the list level's indents.
 /// Whether the paragraph's direction was set explicitly: direct formatting, its paragraph
 /// style chain (which carries the document defaults), or the table style of the table it is in.
-/// When it was not, Word takes the paragraph's direction for the bidi algorithm from its first
-/// strong character (UAX #9 P2/P3), while the layout direction (indents, alignment) stays
-/// left to right: the appendix questionnaire's "10- ..." items carry `w:rtl` on the run but
-/// no `w:bidi`, and Word puts the "10-" at the line's start; without this WordCraft put it at
-/// the end. (Setting `rp.bidi` itself was tried and reverted: it flips the layout direction of
-/// 128 paragraphs — cover, front matter, TOC and list tables — and regresses them.)
+/// It matters for the bidi algorithm's base level: the base level follows the paragraph's
+/// first strong character (UAX #9 P2/P3), but an explicitly left-to-right paragraph stays
+/// left to right even when its first strong character is right to left (a Persian-first
+/// paragraph with `w:bidi` off still reads left to right, #2150). An explicitly
+/// right-to-left paragraph does NOT force a right-to-left base level: an English footnote
+/// carrying `w:bidi` still orders its text left to right (Round 26, p22). With no strong
+/// character the explicit direction stands.
 fn bidi_is_explicit(p: &Paragraph, env: &ParaEnv) -> bool {
     if p.props.bidi.is_some() {
         return true;
@@ -705,10 +706,22 @@ pub fn layout_para(p: &Paragraph, env: &ParaEnv) -> ParaLayout {
     let doc = env.doc;
     let rp = paragraph_props(p, env);
     let res = Resolver { doc, style: p.props.style.as_deref(), table: env.table.map(|t| &t.chr) };
-    // The bidi algorithm's base level follows the paragraph direction, or, when no direction
-    // was set explicitly, the first strong character (UAX #9 P2/P3); the layout direction
-    // (`rp.bidi`) is untouched.
-    let rtl = rp.bidi || (!bidi_is_explicit(p, env) && super::bidi::first_strong_rtl(&p.text));
+    // The bidi algorithm's base level follows the paragraph's first strong character
+    // (UAX #9 P2/P3) when it has one — Word does this even when the paragraph carries
+    // an explicit direction. An English footnote in this right-to-left document carries
+    // `w:bidi`, but Word puts its reference number at the line's start (left), while an
+    // Arabic footnote's number goes to the right; the appendix questionnaire's "10- ..."
+    // items carry `w:rtl` on the run but no `w:bidi`, and Word puts the "10-" at the
+    // line's start. The one exception is an explicitly left-to-right paragraph: it stays
+    // left to right even when its first strong character is right to left (#2150). With
+    // no strong character the explicit direction stands, so a digits-only line keeps it.
+    // The layout direction (`rp.bidi`) is untouched: setting it was tried and reverted,
+    // it flips the layout direction of 128 paragraphs — cover, front matter, TOC and list
+    // tables — and regresses them.
+    let rtl = match super::bidi::first_strong(&p.text) {
+        Some(rtl) => rtl && !(bidi_is_explicit(p, env) && !rp.bidi),
+        None => rp.bidi,
+    };
     let levels = bidi_levels(&p.text, rtl);
     let b = Builder {
         env,
@@ -770,6 +783,7 @@ pub fn layout_para(p: &Paragraph, env: &ParaEnv) -> ParaLayout {
         hyph_after: Vec::new(),
         kashida_after: Vec::new(),
         bidi_levels: b.levels,
+        bidi_rtl: rtl,
         drop_cap_w,
         maths,
         check_boxes,

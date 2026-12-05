@@ -84,6 +84,12 @@ pub struct ParaLayout {
     /// Bidi embedding level of each byte of the paragraph text (UAX #9, before the per-line
     /// rule L1). Empty when the paragraph is plain left-to-right text.
     pub bidi_levels: Vec<u8>,
+    /// The bidi algorithm's base level: true when the paragraph reads right to left by its
+    /// first strong character (UAX #9 P2/P3). It can differ from the layout direction: an
+    /// English footnote in a right-to-left document lays out right to left but orders its
+    /// text left to right. `reorder_line` takes its paragraph level from here, not from the
+    /// layout direction.
+    pub bidi_rtl: bool,
     /// Width of the drop cap letter itself (without the gap to the text).
     pub drop_cap_w: f32,
     /// Laid-out equations by object index.

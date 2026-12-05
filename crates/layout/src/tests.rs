@@ -14839,6 +14839,44 @@ fn percent_sign_in_a_right_to_left_paragraph_stays_with_its_number() {
     assert_eq!(visual("0.0%", Some(false)), vec!["0", ".", "0", "%"], "bare 0.0% in an LTR paragraph reads 0.0%");
 }
 
+/// A paragraph's bidi base level follows its first strong character even when it carries
+/// an explicit direction: an English footnote in this right-to-left document carries
+/// `w:bidi`, but Word puts its reference number at the line's start (left), while an
+/// Arabic footnote's number goes to the right. WordCraft used to take the base level from
+/// the explicit direction, so the English marker landed at the right end. (Round 26, p22:
+/// the English footnotes' markers "1"/"2" sit at the left in Word, at the right in r42.)
+#[test]
+fn a_paragraphs_bidi_base_level_follows_its_first_strong_character() {
+    crate::test_fonts();
+    use wordcraft_doc::props::CharProps;
+    let chr = CharProps { size: Some(11.0), font: Some("Inter".into()), font_cs: Some("Inter".into()), rtl: Some(true), ..Default::default() };
+    let visual = |text: &str, bidi: Option<bool>| {
+        let mut p = wordcraft_doc::Paragraph::with_text(text, chr.clone());
+        p.props.bidi = bidi;
+        let mut d = Document::new();
+        d.body = vec![wordcraft_doc::para_block(p)];
+        let l = lay(&d);
+        let Some(Placed::Lines { para, .. }) = l.pages[0].items.iter().find(|i| matches!(i, Placed::Lines { .. })) else { panic!("no text") };
+        let line = &para.lines[0];
+        let mut parts: Vec<(f32, String)> = vec![];
+        for ci in line.c0..line.c1 {
+            let c = &para.clusters[ci];
+            parts.push((line.xs[ci - line.c0], text[c.start..c.end].to_string()));
+        }
+        parts.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+        parts.into_iter().map(|(_, s)| s).collect::<Vec<_>>()
+    };
+    // English text in an explicitly right-to-left paragraph: the leading number stays first.
+    let v = visual("1 Impact", Some(true));
+    assert_eq!(v.first().map(String::as_str), Some("1"), "an English footnote's marker stays at the line's start, got {v:?}");
+    // The same text in a left-to-right paragraph is unchanged.
+    let v = visual("1 Impact", Some(false));
+    assert_eq!(v.first().map(String::as_str), Some("1"), "an English footnote's marker stays first in an LTR paragraph too, got {v:?}");
+    // Arabic text in an explicitly right-to-left paragraph: the leading number goes last (right).
+    let v = visual("1 قرار", Some(true));
+    assert_eq!(v.last().map(String::as_str), Some("1"), "an Arabic footnote's marker goes to the line's end, got {v:?}");
+}
+
 /// Justified Arabic lines stretch their spaces, never their words: Word
 /// 2013 does not use the tatweel (kashida) to justify a line in this
 /// thesis — its reference PDF carries only 2 tatweels in the whole

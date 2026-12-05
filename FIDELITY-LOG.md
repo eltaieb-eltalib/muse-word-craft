@@ -5,6 +5,27 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-05 — Round 26: the bidi base level follows the first strong character (p22 footnote markers FIXED)
+
+Report: `fixes-round26.md`. **One engine fix, validated. p22 0.9595 → 0.9636
+(+0.0041). 1 page improved >0.002, 0 regressed >0.002. Mean SSIM 0.9786 →
+0.9787, median 0.9757 → 0.9758, min 0.9580 (p91, unchanged); all 100 pages
+≥0.95 (88 ≥0.97). Page count stays 100 pp.** Word puts the English footnotes'
+markers at the line's start (left) and the Arabic ones' at the right; WordCraft
+took the paragraph level from `w:bidi`, so the English markers landed at the
+right end. **Fix:** the bidi base level follows the paragraph's first strong
+character even with an explicit direction — except an explicitly left-to-right
+paragraph stays left to right (#2150) — and `reorder_line` takes its fallback
+level from the base level while L1 keeps the layout direction (the first
+version conflated them and regressed p5 by 0.094; the split restored all 7
+pages exactly). One §29 test
+(`a_paragraphs_bidi_base_level_follows_its_first_strong_character`), fails
+without the fix. p91's table-height excess REFUTED (Δ −0.06/0.00) and its
++0.08–0.17 pt baseline offset measured at the noise floor — no fix. Layout
+suite 927 passed / 3 pre-existing hyphenation failures; fmt/clippy clean.
+Remaining: p91 baseline offset, p22's ~2.3 pt footnote-line left shift,
+p49/p23/p67 unmeasured.
+
 ## 2026-12-05 — Round 25 follow-up: percent sign at the paragraph level (p86–89 FIXED)
 
 Report: `fixes-round25.md` (addendum). **One root cause, measured.** Word

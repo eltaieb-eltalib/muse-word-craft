@@ -26,10 +26,13 @@ pub(super) fn strong_rtl(c: char) -> Option<bool> {
     }
 }
 
-/// Whether the paragraph reads right to left by its first strong character (UAX #9 P2/P3):
-/// the direction Word takes when no explicit direction is set.
-pub(super) fn first_strong_rtl(text: &str) -> bool {
-    text.chars().find_map(strong_rtl).unwrap_or(false)
+/// The paragraph's first strong character (UAX #9 P2): `Some(true)` right to left,
+/// `None` when the paragraph has no strong character. Word takes the bidi algorithm's
+/// base level from it even when the paragraph carries an explicit direction: an English
+/// footnote in a right-to-left document carries `w:bidi`, but Word puts its reference
+/// number at the line's start (left), while an Arabic footnote's number goes right.
+pub(super) fn first_strong(text: &str) -> Option<bool> {
+    text.chars().find_map(strong_rtl)
 }
 
 /// Bidi embedding levels per byte of `text` (UAX #9 rules up to I2), or empty when the
@@ -203,8 +206,19 @@ pub(super) fn reorder_line(pl: &ParaLayout, line: &mut Line, width: f32) {
         }
         return;
     }
+    // Two different "paragraph levels" live here, and they must not be confused. The level
+    // a cluster falls back to when the level vector does not cover it is the bidi
+    // algorithm's base level: the vector is empty exactly when the base level is left to
+    // right and the text has no right-to-left characters, so the fallback is what puts an
+    // English footnote in a right-to-left layout on level 0 (its marker stays first). The
+    // per-line rule L1, on the other hand, takes the line's layout direction: a trailing
+    // space in an Arabic paragraph with no explicit direction stays at the line's end
+    // (level 0), as Word draws it — giving it the base level 1 reverses it to the line's
+    // start and shifts the whole line right by a space (Round 26: p3/p4/p5/p7/p97/p99/p100
+    // regressed, p5 by 0.094, before this split).
     let para_level = u8::from(rtl_para);
-    let mut levels: Vec<u8> = (c0..c1).map(|k| pl.clusters.get(k).and_then(|c| pl.bidi_levels.get(c.start)).copied().unwrap_or(para_level)).collect();
+    let base_level = u8::from(pl.bidi_rtl);
+    let mut levels: Vec<u8> = (c0..c1).map(|k| pl.clusters.get(k).and_then(|c| pl.bidi_levels.get(c.start)).copied().unwrap_or(base_level)).collect();
     // L1: tabs and breaks, and the whitespace before them or at the end of the line, take the
     // paragraph level (so trailing spaces stay at the line's end edge).
     let mut trailing = true;
