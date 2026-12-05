@@ -404,7 +404,7 @@ impl<'e> Breaker<'e> {
         }
         let (c1, j, hyphen) = self.settle_clusters(pl, &mut sc);
         let v = self.measure(pl, (sc.c0, c1));
-        let kashida = self.align(pl, &mut sc, c1);
+        let (kashida, justified) = self.align(pl, &mut sc, c1);
         let start = pl.clusters.get(sc.c0).map(|c| c.start).unwrap_or(pl.text_len);
         let stop = if c1 > sc.c0 { pl.clusters.get(c1 - 1).map(|c| c.end).unwrap_or(pl.text_len) } else { start };
         if self.first_x0.is_none() {
@@ -432,6 +432,7 @@ impl<'e> Breaker<'e> {
             beside: sc.beside,
             vis: Vec::new(),
             rtl: self.rtl_para,
+            justified,
         };
         if self.bidi {
             reorder_line(pl, &mut line, self.width);
@@ -639,7 +640,13 @@ impl<'e> Breaker<'e> {
 
     /// Alignment / justification of the line (trailing spaces hang). Returns the kashida
     /// elongations justification put on the line, for the line to carry.
-    fn align(&mut self, pl: &mut ParaLayout, sc: &mut Scan, c1: usize) -> Vec<(usize, f32)> {
+    /// Align the line's clusters and stretch or shrink its spaces. Returns the kashida
+    /// elongations and whether this line was stretched as a justified line: on such a line the
+    /// trailing space counts in the line's width, as in Word — the line fills the column
+    /// including the trailing space — while on an unstretched line the trailing space hangs past
+    /// the margin and takes no room (Round 27). A distributed line is not a justified line for
+    /// this purpose: its last character reaches the margin and the trailing space hangs.
+    fn align(&mut self, pl: &mut ParaLayout, sc: &mut Scan, c1: usize) -> (Vec<(usize, f32)>, bool) {
         let rp = &self.rp;
         let c0 = sc.c0;
         let content_end = content_end(pl, sc, c1);
@@ -679,14 +686,16 @@ impl<'e> Breaker<'e> {
         // unless its last tab is a non-left tab whose anchor was resolved with unshrunk widths.
         let can_shrink_tab = last_tab.is_none_or(|k| !sc.non_left_tabs.contains(&k));
         let shrink = display.is_none() && self.shrink_spaces && slack < 0.0 && can_shrink_tab;
-        if shrink {
+        let justified = display.is_none() && align == Align::Justify && stretch_end;
+        let kashida = if shrink {
             shrink_line_spaces(pl, &mut sc.xs, (c0, align_from), c1, content_end, slack);
             Vec::new()
         } else if justify && slack > 0.0 {
             justify_line(pl, &mut sc.xs, (c0, c1, align_from), (content_end, slack), align == Align::Distribute)
         } else {
             Vec::new()
-        }
+        };
+        (kashida, justified)
     }
 
     /// After a line: whether the paragraph is done. Else the next line starts, below the row
@@ -752,6 +761,7 @@ impl<'e> Breaker<'e> {
             beside: false,
             vis: Vec::new(),
             rtl: self.rtl_para,
+            justified: false,
         });
         self.top += h;
     }

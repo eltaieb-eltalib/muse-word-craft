@@ -5,6 +5,28 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-05 — Round 27: the trailing space hangs on left-to-right-base lines (p22/p23 FIXED)
+
+Report: `fixes-round27.md`. **One engine fix, validated. p22 0.9636 → 0.9763
+(+0.0127), p23 0.9677 → 0.9798 (+0.0121). 2 pages improved >0.002, 0 regressed
+>0.002. Mean SSIM 0.9787 → 0.9789, median 0.9757 → 0.9759, min 0.9580 (p91,
+unchanged); all 100 pages ≥0.95 (90 ≥0.97, was 88). Page count stays 100 pp.**
+`reorder_line` counted the trailing space in the line's width, so the English
+footnotes sat a space (2.26 pt) too far left; Word hangs the trailing space
+past the margin there. **Fix:** the trailing space is excluded from the line's
+width only on an unstretched left-to-right-base line (`!line.justified &&
+base_level == 0`) — a `justified` flag threaded from `align()` through
+`para::Line`. Two unscoped versions were measured and NOT shipped: r45
+(excluded everywhere) regressed 40 pages (one justified line per page shifted
+a space right); r46 (justified-only scope) regressed 6 (a centred cover line
++18.0 pt, six headings a space or two right — Word includes the trailing space
+on right-to-left-base lines). Two §29 tests pin the rule. p91/p49/p67 measured
+with finer tools and found to be the noise floor (p91's ~0.15 pt constant
+offset, non-accumulating, document-wide; p49/p67 indistinguishable from good
+pages) — no fix guessed. Layout suite 929 passed / 3 pre-existing hyphenation
+failures; fmt/clippy clean. Remaining: p91's ~0.15 pt offset, p49/p67, the
+save round-trip (Phase 15, unproven).
+
 ## 2026-12-05 — Round 26: the bidi base level follows the first strong character (p22 footnote markers FIXED)
 
 Report: `fixes-round26.md`. **One engine fix, validated. p22 0.9595 → 0.9636

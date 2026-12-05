@@ -211,6 +211,12 @@ pub struct Line {
     pub vis: Vec<VisCl>,
     /// The paragraph reads right to left (its start edge is on the right).
     pub rtl: bool,
+    /// Justification stretched (or shrank) this line's spaces to fill the column (a justified
+    /// line that is not the paragraph's last, and not a distributed one): its trailing space
+    /// counts in the line's width, as in Word — the line fills the column including the trailing
+    /// space. On an unstretched line the trailing space hangs past the margin and takes no room
+    /// in the line's width (Round 27).
+    pub justified: bool,
 }
 
 /// Where a cluster of a bidirectional line is drawn.

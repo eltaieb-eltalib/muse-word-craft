@@ -14877,6 +14877,65 @@ fn a_paragraphs_bidi_base_level_follows_its_first_strong_character() {
     assert_eq!(v.last().map(String::as_str), Some("1"), "an Arabic footnote's marker goes to the line's end, got {v:?}");
 }
 
+/// A left-to-right line in a right-to-left paragraph ends its text at the
+/// margin: its trailing space hangs past the margin and takes no room in the
+/// line's width. WordCraft counted the trailing space in the line's width, so
+/// the whole line sat a space too far left — the English footnotes on p22/p23
+/// of the thesis sat 2.3 pt left of Word's (Round 27), one trailing space's
+/// width. The exclusion applies to left-to-right-base lines only: a
+/// right-to-left-base line keeps its trailing space in the line's width, as
+/// Word draws it — excluding it there moved a centred cover line 18.0 pt and
+/// six heading lines a space or two right (Round 27, r46).
+#[test]
+fn a_wrapped_left_to_right_line_in_a_right_to_left_paragraph_ends_at_the_margin() {
+    crate::test_fonts();
+    use wordcraft_doc::props::CharProps;
+    let chr = CharProps { size: Some(11.0), font: Some("Inter".into()), font_cs: Some("Inter".into()), rtl: Some(true), ..Default::default() };
+    let text = "Impact of social media on consumer trust and purchasing decisions. ".repeat(4);
+    let mut p = wordcraft_doc::Paragraph::with_text(&text, chr);
+    p.props.bidi = Some(true);
+    let mut d = Document::new();
+    d.body = vec![wordcraft_doc::para_block(p)];
+    let l = lay(&d);
+    let Some(Placed::Lines { para, .. }) = l.pages[0].items.iter().find(|i| matches!(i, Placed::Lines { .. })) else { panic!("no text") };
+    assert!(para.lines.len() > 1, "the paragraph wraps");
+    let line = &para.lines[0];
+    // The first line wraps at a space, so it carries a trailing space; its last
+    // visible character still ends at the line's right edge.
+    assert!(para.clusters.get(line.c1.saturating_sub(1)).is_some_and(|c| c.kind == para::ClKind::Space), "the wrapped line ends in a space");
+    let end = ink_end(para, line);
+    assert!((end - line.right).abs() < 0.05, "the line's text ends at {end}, not the margin {}", line.right);
+}
+
+/// A justified right-to-left line keeps its trailing space in the line's
+/// width: Word fills the column including the trailing space, so the line's
+/// last character ends a space short of the margin. The unstretched-line fix
+/// above (Round 27) first excluded the trailing space everywhere and moved
+/// one justified line on each of 40 thesis pages a space too far right, about
+/// 0.009 SSIM each — the exclusion applies to unstretched lines only.
+#[test]
+fn a_justified_right_to_left_line_keeps_its_trailing_space() {
+    crate::test_fonts();
+    use wordcraft_doc::props::CharProps;
+    let chr = CharProps { size: Some(11.0), font: Some("Inter".into()), font_cs: Some("Inter".into()), rtl: Some(true), ..Default::default() };
+    let text = "Impact of social media on consumer trust and purchasing decisions. ".repeat(4);
+    let mut p = wordcraft_doc::Paragraph::with_text(&text, chr);
+    p.props.bidi = Some(true);
+    p.props.align = Some(Align::Justify);
+    let mut d = Document::new();
+    d.body = vec![wordcraft_doc::para_block(p)];
+    let l = lay(&d);
+    let Some(Placed::Lines { para, .. }) = l.pages[0].items.iter().find(|i| matches!(i, Placed::Lines { .. })) else { panic!("no text") };
+    assert!(para.lines.len() > 1, "the paragraph wraps");
+    let line = &para.lines[0];
+    assert!(para.clusters.get(line.c1.saturating_sub(1)).is_some_and(|c| c.kind == para::ClKind::Space), "the wrapped line ends in a space");
+    assert!(line.justified, "the wrapped line of a justified paragraph is justified");
+    // The line fills the column including its trailing space: its rightmost
+    // cluster edge is at the right margin, not a space past it.
+    let edge = line.vis.iter().map(|v| v.x + v.w).fold(0.0f32, f32::max);
+    assert!((edge - line.right).abs() < 1.0, "a justified line's trailing space is inside the column: edge {edge}, margin {}", line.right);
+}
+
 /// Justified Arabic lines stretch their spaces, never their words: Word
 /// 2013 does not use the tatweel (kashida) to justify a line in this
 /// thesis — its reference PDF carries only 2 tatweels in the whole

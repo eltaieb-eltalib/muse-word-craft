@@ -248,7 +248,26 @@ pub(super) fn reorder_line(pl: &ParaLayout, line: &mut Line, width: f32) {
     if let Some(last) = w.last_mut() {
         *last -= hyph;
     }
-    let total: f32 = w.iter().sum();
+    // Trailing spaces hang: they take no room in the line's width past its last
+    // visible cluster — but only on an unstretched line whose base level is left to right.
+    // A justified line stretches to fill the column including the trailing space, and a
+    // right-to-left-base line keeps its trailing space in the line's width too: Word includes
+    // it there (Round 27: excluding it moved a centred cover line 18.0 pt and six heading
+    // lines a space or two right). Which side they hang on follows the visual order: a
+    // left-to-right line in a right-to-left paragraph starts with its first visible cluster,
+    // and counting the trailing space moved the whole line a space too far left (Round 27:
+    // the English footnotes on p22/p23 sat 2.3 pt left of Word's — one trailing space's
+    // width). A line of only spaces keeps the full width, so it still hangs at the start edge
+    // as before.
+    let last_content = order.iter().rposition(|&i| !matches!(pl.clusters.get(c0 + i).map(|c| c.kind), Some(ClKind::Space)));
+    let total: f32 = if line.justified || base_level != 0 {
+        w.iter().sum()
+    } else {
+        match last_content {
+            Some(p) => order.iter().take(p + 1).map(|&i| w[i]).sum(),
+            None => w.iter().sum(),
+        }
+    };
     let x0 = line.xs.first().copied().unwrap_or(0.0);
     let mut x = if rtl_para { width - x0 - total } else { x0 };
     let mut vis = vec![VisCl { x: 0.0, w: 0.0, level: para_level }; n];
