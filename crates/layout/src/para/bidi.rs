@@ -42,7 +42,39 @@ pub fn bidi_levels(text: &str, rtl_para: bool) -> Vec<u8> {
     let info = unicode_bidi::ParagraphBidiInfo::new(text, Some(level));
     let mut levels: Vec<u8> = info.levels.iter().map(|l| l.number()).collect();
     keep_latin_text_together(text, level.number(), &mut levels);
+    if rtl_para {
+        european_terminators_to_paragraph_level(text, &mut levels);
+    }
     levels
+}
+
+/// A European terminator (`%`, `$`) in a right-to-left paragraph takes the paragraph level
+/// when it is not part of Latin text: Word draws a bare "0.0%" cell as "%0.0" — the sign
+/// follows the number in logical order, and in right-to-left text that puts it to the
+/// number's left — while unicode-bidi's W5 makes the sign a European number (level 2), so the
+/// cell read "0.0%". A sign embedded in Arabic text already resolves to the paragraph level
+/// (rule N1), and a sign inside a Latin run ("50% off") keeps its letters' level, so only a
+/// level-2 run with no Latin letter has its terminators reset to the paragraph level.
+/// (Round 25, p86-89: the Table 7 percentage rows.)
+fn european_terminators_to_paragraph_level(text: &str, levels: &mut [u8]) {
+    use unicode_bidi::BidiClass::{ET, L};
+    let chars: Vec<(usize, char, unicode_bidi::BidiClass)> = text.char_indices().map(|(i, c)| (i, c, unicode_bidi::bidi_class(c))).collect();
+    let mut start = 0;
+    while start < chars.len() {
+        let Some(first) = chars[start..].iter().position(|&(i, _, _)| levels.get(i).is_some_and(|l| *l == 2)) else { break };
+        let run_start = start + first;
+        let run_end = chars[run_start..].iter().position(|&(i, _, _)| !levels.get(i).is_some_and(|l| *l == 2)).map_or(chars.len(), |k| run_start + k);
+        if !chars[run_start..run_end].iter().any(|&(_, _, c)| c == L) {
+            for &(i, c, class) in &chars[run_start..run_end] {
+                if class == ET
+                    && let Some(l) = levels.get_mut(i..i + c.len_utf8())
+                {
+                    l.fill(1);
+                }
+            }
+        }
+        start = run_end;
+    }
 }
 
 /// Latin text keeps the digits, spaces and punctuation inside it: "2-naphthol" or "Windows 11"

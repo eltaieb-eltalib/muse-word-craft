@@ -14805,6 +14805,40 @@ fn arabic_in_a_run_whose_complex_font_lacks_it_draws_in_the_themes_major_font() 
     assert!(faces.iter().all(|f| *f == fallback_face), "without a theme the Arabic keeps the generic fallback face, got {faces:?}");
 }
 
+/// A percent sign in a right-to-left paragraph stays at the paragraph level, so a bare
+/// "0.0%" cell reads "%0.0" as Word draws it — the sign follows the number in logical order,
+/// and in right-to-left text that puts it to the number's left. unicode-bidi's W5 makes the
+/// sign a European number (level 2), so WordCraft drew the cell "0.0%" left-to-right while
+/// Word draws "%0.0". (Round 25, p86-89: the Table 7 percentage rows.) The sign embedded in
+/// Arabic text already resolves to the paragraph level (rule N1), so only a paragraph with no
+/// strong text around the number changes.
+#[test]
+fn percent_sign_in_a_right_to_left_paragraph_stays_with_its_number() {
+    crate::test_fonts();
+    use wordcraft_doc::props::CharProps;
+    let chr = CharProps { size: Some(11.0), font: Some("Inter".into()), font_cs: Some("Inter".into()), rtl: Some(true), ..Default::default() };
+    let visual = |text: &str, bidi: Option<bool>| {
+        let mut p = wordcraft_doc::Paragraph::with_text(text, chr.clone());
+        p.props.bidi = bidi;
+        let mut d = Document::new();
+        d.body = vec![wordcraft_doc::para_block(p)];
+        let l = lay(&d);
+        let Some(Placed::Lines { para, .. }) = l.pages[0].items.iter().find(|i| matches!(i, Placed::Lines { .. })) else { panic!("no text") };
+        let line = &para.lines[0];
+        let mut parts: Vec<(f32, String)> = vec![];
+        for ci in line.c0..line.c1 {
+            let c = &para.clusters[ci];
+            parts.push((line.xs[ci - line.c0], text[c.start..c.end].to_string()));
+        }
+        parts.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+        parts.into_iter().map(|(_, s)| s).collect::<Vec<_>>()
+    };
+    // A bare percentage in a right-to-left paragraph: the sign is left of the digits.
+    assert_eq!(visual("0.0%", Some(true)), vec!["%", "0", ".", "0"], "bare 0.0% in an RTL paragraph reads %0.0");
+    // The same text in a left-to-right paragraph is unchanged: digits, then the sign.
+    assert_eq!(visual("0.0%", Some(false)), vec!["0", ".", "0", "%"], "bare 0.0% in an LTR paragraph reads 0.0%");
+}
+
 /// Justified Arabic lines stretch their spaces, never their words: Word
 /// 2013 does not use the tatweel (kashida) to justify a line in this
 /// thesis — its reference PDF carries only 2 tatweels in the whole

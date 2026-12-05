@@ -232,3 +232,63 @@ premises.
   residue as p91.
 - **Round-trip (Phase 15)** still unproven. The rayaleflam ligature under
   `ligatures="none"` not separately verified.
+
+## Addendum — Fix C: percent sign at the paragraph level (p86–89) — follow-up, not in commit 26cd10a
+
+This fix landed in the tree after the r40 binary was built (the concurrent
+worker's report above preserved it verbatim in
+`~/workspace/r25-scratch/sibling-bidi-fix.patch` and
+`~/workspace/r25-scratch/sibling-percent-test.txt` and excluded it from
+commit 26cd10a to keep that commit to the three fixes). It is implemented,
+tested and measured here as the follow-up to Round 25.
+
+**Ground truth:** Word renders a bare "0.0%" cell as "%0.0" (sign left of
+digits); WordCraft rendered "0.0%" (sign right). In body text "(53.3%)"
+Word and WordCraft agree ('%' left of digits) — the sign embedded in Arabic
+text already resolves to the paragraph level (rule N1). Only a paragraph
+with no strong text around the number differs: unicode-bidi's W5 makes the
+sign a European number (level 2) there. Measured with the crate directly:
+"0.0%" RTL → levels [2,2,2,2]; "بعدد (53.3%) من" RTL → the `%` is level 1.
+The Table 7 cells carry `<w:bidi w:val="1"/>` (explicit RTL); the reader
+parses it, so the paragraph base is RTL in WordCraft too — the divergence
+is purely the sign's level, not the paragraph direction. This is also why
+Fix A (punctuation in the cs font) regressed p86–89 slightly in the
+face-fixes-only render: the wider correct `%` (Liberation Sans 9.82 pt at
+11.04, matching Word's Arial 9.81, vs SA 8.84) sat in the wrong place, so
+its larger ink over Word's digits read worse. Fix C moves it to the right
+place.
+
+**Fix (`crates/layout/src/para/bidi.rs`, new
+`european_terminators_to_paragraph_level`, called from `bidi_levels` after
+`keep_latin_text_together`):** in a right-to-left paragraph, a level-2 run
+with no Latin letter has its European terminators reset to the paragraph
+level (1). LTR paragraphs are untouched; a sign inside a Latin run
+("50% off") keeps its letters' level. Test (§29):
+`percent_sign_in_a_right_to_left_paragraph_stays_with_its_number` (bare
+"0.0%" RTL reads "%0.0"; LTR reads "0.0%") — fails without the fix, passes
+with it.
+
+**Measured effect, isolated (r41 render `fixes-round25/sm-thesis-wordcraft-r41.pdf`,
+fixes 1+2+3, no border fix — measured in `fixes-round25-r41/` so the
+committed r40 metrics are untouched; vs the face-fixes-only r40, mean
+0.9775):** p86 0.9610 → 0.9712 (+0.0102), p87 0.9585 → 0.9690 (+0.0105),
+p88 0.9595 → 0.9695 (+0.0100), p89 0.9607 → 0.9710 (+0.0103); p91, p19,
+p21, p22 all +0.0000 (no bare percentages there). **4 pages improved,
+0 regressed.** r41 mean SSIM 0.9779, min 0.9490 (p91 — no border fix in
+that binary), pages ≥0.97: 86. Against the committed full-tree r40 (mean
+0.9782, with the border fix), r41 is +0.0051…+0.0057 on p86–89 and lower
+on the 10 table pages the border fix moved (p91 −0.0090, p82 −0.0083, …) —
+those are the absent border fix, not a regression from Fix C.
+
+**Combined measurement (all four fixes) — render
+`fixes-round25/sm-thesis-wordcraft-r42.pdf`, metrics in
+`fixes-round25-r42/` (vs the committed r40, mean 0.9782):** mean SSIM
+**0.9786** (+0.0004), median 0.9757, min 0.9580 (p91, unchanged — no bare
+percentages there), pixdiff 1.742 → 1.718, pages ≥0.97: 84 → 88, all 100
+pages ≥0.95. p86 0.9658 → 0.9760 (+0.0102), p87 0.9633 → 0.9738 (+0.0105),
+p88 0.9644 → 0.9743 (+0.0099), p89 0.9655 → 0.9759 (+0.0104); p19, p21,
+p22, p91 unchanged. **4 pages improved >0.0005, 0 regressed.** The
+face-fixes-only regressions on p86–89 from the intermediate render are
+fully reversed: the four pages are now +0.010 above even the committed
+full-tree r40. Median |dx| 0.13 pt, |dy| 0.08 pt (unchanged). Page count
+stays 100 pp.

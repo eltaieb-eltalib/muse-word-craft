@@ -5,6 +5,32 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-05 — Round 25 follow-up: percent sign at the paragraph level (p86–89 FIXED)
+
+Report: `fixes-round25.md` (addendum). **One root cause, measured.** Word
+renders a bare "0.0%" cell as "%0.0" (sign left of digits); WordCraft
+rendered "0.0%" (sign right). The sign embedded in Arabic text already
+resolved to the paragraph level (rule N1); only a paragraph with no strong
+text around the number differed — unicode-bidi's W5 makes the sign a
+European number (level 2) there ("0.0%" RTL → levels [2,2,2,2]; "بعدد
+(53.3%) من" RTL → the `%` is level 1). **Engine fix
+(`crates/layout/src/para/bidi.rs`, new
+`european_terminators_to_paragraph_level`, called from `bidi_levels`):** in
+a right-to-left paragraph, a level-2 run with no Latin letter has its
+European terminators reset to the paragraph level (1); LTR paragraphs
+untouched; a sign inside a Latin run keeps its letters' level. **Validation
+r42 (100 pp, all four fixes): SSIM mean 0.9782 → 0.9786, median 0.9756 →
+0.9757, min 0.9580 (p91, unchanged); pixdiff 1.742 → 1.718; pages ≥ 0.97:
+84 → 88; all 100 ≥ 0.95. p86 0.9658 → 0.9760, p87 0.9633 → 0.9738, p88
+0.9644 → 0.9743, p89 0.9655 → 0.9759. 4 pages improved >0.0005, 0
+regressed.** Isolated (r41, fixes 1+2+3 without the border fix): p86–89
++0.0100…+0.0105 vs the face-fixes-only render, 0 regressed. One §29 test
+(`percent_sign_in_a_right_to_left_paragraph_stays_with_its_number`), fails
+without the fix. Layout suite 926 passed / 3 pre-existing hyphenation
+failures; fmt/clippy clean. Remaining: p91 baseline offset (+0.08–0.17 pt)
++ ~0.18 pt table-height excess, p22 (footnote-ref marker placement,
+0.9595), round-trip (Phase 15).
+
 ## 2026-12-05 — Fixes round 25: footnote Arabic in the theme font, punctuation stays in the cs font, table bottom border — p19/p21/p91 FIXED
 
 Report: `fixes-round25.md`. **Three root causes, all measured.** (1)
