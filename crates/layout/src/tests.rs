@@ -14995,7 +14995,7 @@ fn chunk_first_baseline_snaps_to_the_grid() {
     // at most two grid steps.
     for (v, drops) in [(100.0, true), (100.0, false), (84.98, true), (84.98, false)] {
         let (p, a, d) = if drops { (pitch, asc, desc) } else { (39.75, asc, desc) };
-        let shift = chunk_baseline_shift(v, p, a, d);
+        let shift = chunk_baseline_shift(v, p, a, d, true);
         assert!((-0.25..=0.001).contains(&shift), "shift {shift} out of range for v={v}");
         let snapped = v + shift;
         let phase = (snapped - 0.02).rem_euclid(0.12);
@@ -15009,11 +15009,11 @@ fn chunk_first_baseline_snaps_to_the_grid() {
     }
     // p50 (round 29 build C): the baseline sits exactly on the grid (90.86, 757 steps),
     // so the floor is itself and the drop lands on 90.74, Word's value — not 90.62.
-    let shift = chunk_baseline_shift(90.86, pitch, asc, desc);
+    let shift = chunk_baseline_shift(90.86, pitch, asc, desc, true);
     assert!((90.86 + shift - 90.74).abs() < 0.01, "p50 should snap to 90.74, got {}", 90.86 + shift);
     // p47 (round 29 build C): the same metrics, but the baseline sits 0.10 above its
     // floor, so it takes the floor (90.74), not the drop (90.62).
-    let shift = chunk_baseline_shift(90.84, pitch, asc, desc);
+    let shift = chunk_baseline_shift(90.84, pitch, asc, desc, true);
     assert!((90.84 + shift - 90.74).abs() < 0.01, "p47 should snap to 90.74, got {}", 90.84 + shift);
     // p91 (round 31): an 11 pt body line — pitch 20.970, ascent 12.977, descent 5.258
     // (Simplified Arabic 11 pt, reached when a run sets `w:sz` but no `w:szCs`, so the
@@ -15022,13 +15022,13 @@ fn chunk_first_baseline_snaps_to_the_grid() {
     // (WC 251.329, floor 251.30, Word 251.21): the widened bands must drop it, landing
     // on 251.18 — 0.03 above Word, where the floor alone left it 0.09 below.
     assert!(first_baseline_drops(20.970, 12.977, 5.258, 0.029), "the 11 pt line should drop");
-    let shift = chunk_baseline_shift(251.329, 20.970, 12.977, 5.258);
+    let shift = chunk_baseline_shift(251.329, 20.970, 12.977, 5.258, true);
     assert!((251.329 + shift - 251.18).abs() < 0.01, "p91 should snap to 251.18, got {}", 251.329 + shift);
     // ... but a Bold 16 line must NOT drop: its descent remainder (0.047) sits just
     // below the descent band's lower edge, and Word takes the floor there (thesis p12:
     // WC 90.875, floor 90.86, Word 90.86).
     assert!(!first_baseline_drops(39.902, 18.875, 7.727, 0.015), "the Bold 16 line should take the floor");
-    let shift = chunk_baseline_shift(90.875, 39.902, 18.875, 7.727);
+    let shift = chunk_baseline_shift(90.875, 39.902, 18.875, 7.727, true);
     assert!((90.875 + shift - 90.86).abs() < 0.01, "Bold 16 should snap to 90.86, got {}", 90.875 + shift);
 }
 
@@ -15057,6 +15057,20 @@ fn cell_first_baseline_snaps_to_the_grid() {
     // than chased with a wider band.
     let shift = cell_baseline_shift(89.02, 23.28);
     assert!((89.02 + shift - 88.94).abs() < 0.01, "C5 takes the floor under this rule, got {}", 89.02 + shift);
+}
+
+/// A centered paragraph does not drop (round 32): probe32 A1/A2/A3 and the thesis
+/// figure captions all floor in Word, while the same metrics drop when the paragraph
+/// is justified. The gate is the `allow_drop` flag: with it off, an 11 pt line in
+/// the drop zone (pitch 20.970, ascent 12.977, descent 5.258, vmod 0.017) takes the
+/// floor (105.98); with it on, it drops (105.86).
+#[test]
+fn centered_paragraph_does_not_drop() {
+    use crate::flow::chunk_baseline_shift;
+    let shift = chunk_baseline_shift(105.997, 20.970, 12.977, 5.258, false);
+    assert!((105.997 + shift - 105.98).abs() < 0.01, "centered should floor to 105.98, got {}", 105.997 + shift);
+    let shift = chunk_baseline_shift(105.997, 20.970, 12.977, 5.258, true);
+    assert!((105.997 + shift - 105.86).abs() < 0.01, "justified should drop to 105.86, got {}", 105.997 + shift);
 }
 
 /// Justified Arabic lines stretch their spaces, never their words: Word

@@ -5,6 +5,36 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-05 — Round 32: centered-caption gate for the DROP rule (r57); cell threshold and UPPER rule REVERTED
+
+Report: `fixes-round32.md`. **One engine fix, shipped (engine r57). r57 vs r55: mean SSIM
+0.9821 → 0.9821 (Δ 0.000000 — a 0.12 pt shift is 0.25 px at 150 dpi, below SSIM
+resolution); median 0.9804; min 0.9626 (p91); 100 pp; 0 pages regressed.** A centered
+paragraph no longer DROPs unless it follows a table or has space before ≥ 10 pt
+(probe32/probe32b: centered targets floor in Word after a title, mid-page, after a
+chart, and across a section break, but drop after a table or with before=358–360;
+block 199, the centered divider title, drops correctly and is preserved by the
+exceptions). Baselines: 58 words on 6 pages (p11, p81, p83, p84, p85, p90), all
+centered captions or divider headings, move +0.12 pt onto Word (dy +0.10…+0.25 →
+−0.02…+0.05 by exact Tm/bbox); p11 keeps a +0.11/+0.13 residual (second mechanism
+on 28 pt divider lines, still open). **Two fixes tested in r56 and REVERTED:**
+cell-DROP threshold 0.05 → 0.044 (fixed Table 7 row-1 cells at vmod 0.047–0.049 but
+regressed ~10 other cell lines that drop at the same vmod — vmod alone does not
+separate them) and the UPPER rule (vmod > 0.10 AND advance remainder < 0.04 — it
+missed its design target, the Table 7 title, whose space after is 4 pt not 6 pt,
+and fired falsely on the abstract heading and body lines Word floors; the Table 7
+title and the abstract heading share vmod 0.117, pitch 21.032 and center alignment
+yet Word treats them oppositely). Reverted build kept as evidence in
+`fixes-round32/r56-reverted/`. Probe32 B-chain proves Word's cumulative rounding
+is an absolute-floor model (`floor_0.02(v + k·p − 0.05)`, 30/30 lines), which needs
+per-line shifts through `Placed::Lines` — a refactor for a later round. Layout
+suite 932 passed / 3 pre-existing hyphenation failures; fmt/clippy/layers clean.
+Release binary md5 `2c095205c29f39d4aadb23006b1dcae9` (r56 reverted:
+`ac0543bfa19016d2a36cae6829d19514`). Host incident: two release builds were
+SIGTERM-killed mid-compile by the runtime (~8–15 min); retrying resumed
+incrementally and finished (13–24 min). Temporary SNAP/CELL probe dumps removed;
+reference md5s unchanged; Win7 disk + `office-spss-ready` snapshot verified intact.
+
 ## 2026-12-05 — Round 31: the body DROP rule, re-derived for 11 pt lines (p91 body FIXED); gate test REVERTED
 
 Report: `fixes-round31.md`. **One engine fix, shipped (engine r55). r55 vs r53: mean SSIM

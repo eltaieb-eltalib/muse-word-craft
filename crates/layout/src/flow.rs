@@ -15,6 +15,7 @@ use super::{
 };
 #[cfg(test)]
 use crate::WRAP_RELAYS;
+use wordcraft_doc::props::Align;
 
 /// A body paragraph. One after a paragraph whose mark is hidden goes on from that one's last line,
 /// as Word shows them, on one line (#3986): see [`Joint`].
@@ -307,23 +308,34 @@ pub(crate) fn first_baseline_drops(pitch: f32, asc: f32, desc: f32, vmod: f32) -
 /// The render-time baseline shift that puts a chunk's first baseline on Word's grid: the
 /// floor grid point below it, one step lower when it drops. `v` is the chunk's first
 /// baseline in absolute (page) coordinates; `pitch`, `asc` and `desc` are that line's
-/// height and text ascent/descent. The shift is the same for every chunk of one paragraph
+/// height and text ascent/descent. `allow_drop` is false for a centered paragraph that
+/// Word floors (round 32). The shift is the same for every chunk of one paragraph
 /// (all its lines share the first baseline's grid offset), so the pitch chain stays
 /// intact across pages — which is why the snap must be per-placement, not a change to the
 /// shared `ParaLayout` (that would move lines already placed on the previous page).
+///
+/// Round 32 tried an UPPER branch (leave the baseline at its natural position when
+/// `vmod > 0.10` and the paragraph's advance is nearly a multiple of the grid): it was
+/// reverted. It missed its design target — the thesis Table 7 title (vmod 0.117,
+/// pitch 21.032, space after 4 pt, advance remainder 0.072) stays natural in Word but
+/// the rule floored it — and it fired falsely on paragraphs Word floors (the abstract
+/// heading at vmod 0.117, and body lines at vmod 0.102–0.108). No (vmod, advance)
+/// rule separates the UPPER cases from the flooring ones: the Table 7 title and the
+/// abstract heading share vmod 0.117, pitch 21.032 and center alignment yet Word
+/// treats them oppositely, so UPPER is recorded as an open residual, not guessed.
 ///
 /// The grid math is done in f64 with a 1e-9 epsilon: in f32, a baseline exactly on the
 /// grid — p50's 90.86, (90.86 − 0.02) / 0.12 = 757.0 — floored one step low (756), so the
 /// floor came out 90.74 and the drop pushed it to 90.62, a −0.24 shift where Word wants
 /// −0.12 (round 29 build B).
-pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32) -> f32 {
+pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32, allow_drop: bool) -> f32 {
     let grid = f64::from(LINE_GRID);
     let phase = f64::from(GRID_PHASE);
     let v64 = f64::from(v);
     let k = ((v64 - phase) / grid + 1e-9).floor();
     let floor = k * grid + phase;
     let vmod = (v64 - floor) as f32;
-    let target = if first_baseline_drops(pitch, asc, desc, vmod) { floor - grid } else { floor };
+    let target = if allow_drop && first_baseline_drops(pitch, asc, desc, vmod) { floor - grid } else { floor };
     (target - v64) as f32
 }
 
@@ -344,6 +356,12 @@ pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32) -> f
 /// Known miss (1 of 20): a Bold 14 single-spaced cell drops at vmod 0.08 — its deficit
 /// is larger than 0.05. No Bold 14 cells occur in the measured thesis, so the miss is
 /// recorded, not chased.
+/// Round 32 tried narrowing the threshold to 0.044 (the probe32 B5 mini-table's row-1
+/// item cell at vmod 0.047 and the thesis Table 7 row-1 item cell at vmod 0.049 both
+/// floor in Word): it fixed those cells but regressed ~10 other cell lines that drop
+/// at the same vmod (thesis p16/p17/p18 table lines and p86–p89 item-cell third lines,
+/// 0.00/−0.12 → −0.10/−0.24), so the threshold was reverted — vmod alone does not
+/// separate the flooring cells from the dropping ones, and the discriminator is unknown.
 pub(crate) fn cell_first_baseline_drops(pitch: f32, vmod: f32) -> bool {
     let m = |v: f32| v.rem_euclid(LINE_GRID);
     m(pitch) > 0.06 && vmod < 0.05
@@ -883,7 +901,20 @@ impl<'a> Flow<'a> {
                             .is_some_and(|cs| cs.iter().any(|c| matches!(c.kind, para::ClKind::Object(_)))) =>
                     {
                         let v = y + (first.baseline - first.top);
-                        chunk_baseline_shift(v, first.height, first.text_asc, first.text_desc)
+                        // Round 32: a centered paragraph does not drop — probe32 A1/A2/A3
+                        // and the thesis figure captions (vmod 0.031–0.053) all floor in
+                        // Word — unless it follows a table (probe32 A4, probe32b P3) or
+                        // has a large space before it (thesis divider 199 and probe32b
+                        // P1, before 358–360 twips; the thesis gap is (80, 360] twips,
+                        // so the 10 pt edge is a fit, not a derived law).
+                        let allow_drop = if self.pl.rp.align == Align::Center {
+                            let after_table = l0 == 0
+                                && self.block.checked_sub(1).and_then(|i| ctx.doc.body.get(i)).is_some_and(|b| matches!(&**b, Block::Table(_)));
+                            after_table || self.pl.rp.space_before >= 10.0
+                        } else {
+                            true
+                        };
+                        chunk_baseline_shift(v, first.height, first.text_asc, first.text_desc, allow_drop)
                     }
                     _ => 0.0,
                 }
