@@ -5,6 +5,38 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-05 — Fixes round 23: Allah ligature + same-family Latin face — p91 improved, 0 regressions
+
+Report: `fixes-round23.md`. **Two root causes, both measured.** (1) **Basmala
+«الله»:** the thesis's Normal style sets `w14:ligatures="none"`, so the builder
+passed `[liga=0, clig=0, hlig=0, dlig=0]` to harfrust and the Allah ligature
+never formed — Word draws it as the single U+FDF2 glyph (19.03 pt) even with
+ligatures="none", because Word's Arabic shaper treats it as required shaping.
+A `[R23]` eprintln probe proved the feature slice was the culprit (harfrust
+forms the ligature with `liga` on, in every context). **Engine fix
+(`crates/layout/src/para/builder.rs`, `shaping_features()`):** a complex-script
+segment keeps `liga` on even when `w14:ligatures` turns it off; `clig`/`hlig`/
+`dlig` still follow the setting, Latin runs untouched. §29 test
+`arabic_segment_keeps_liga_on_when_ligatures_are_none`. (2) **p6 "Abstract":**
+Word draws it Regular (36.34 pt), WC drew it Bold (40.16 pt) — `segment_keys`
+moved Latin chars to the run's Latin face whenever the face IDs differed, but
+here ascii and cs are the same family (Simplified Arabic) and the cs face is
+Regular per the Round 22 `w:bCs` rule. **Engine fix:** the arm fires only when
+the cs font's *family* differs from the Latin font's, not when the face IDs
+differ (p91's digits, cs Arial vs Latin Simplified Arabic, still move).
+**Validation r38 (100 pp): SSIM mean 0.9741 → 0.9748, median 0.9722, min
+0.9365 → 0.9473; pages ≥ 0.90: 100 of 100 (98 ≥ 0.95, 69 ≥ 0.97). 9 pages
+improved >0.002, 0 regressed.** p91 0.9365 → 0.9475 (+0.0110, no longer the
+worst page), p17 +0.0139, p81 +0.0123, p2 +0.0044 (Ayah's «الله»); p1
+0.9471 → 0.9473 («الله» 23.91 → 19.76 pt, ligature confirmed; «الرحمن»/«الرحيم»
+still −4.7 pt — the separate reh+hah kern issue, Word shapes the cstheme run
+through TNR), p6 0.9799 → 0.9804 ("Abstract" 40.16 → 36.31 pt, Word 36.34).
+Layout suite 921 passed / 3 pre-existing hyphenation failures; doc suite 357
+passed / 0 failed; fmt clean. Remaining: Basmala kern (shape cstheme runs
+through the theme face for glyphs — untested probe needed), p91 root cause
+(stroke width and Latin widths REFUTED; +0.1–0.3 pt baseline offset on body
+lines only), vertical drift (p1 to −3.0 pt, p24), round-trip (Phase 15).
+
 ## 2026-12-05 — Fixes round 22: real Simplified Arabic Bold + the `w:bCs` rule — p1/p12/p77 FIXED
 
 Report: `fixes-round22.md`. **Two root causes.** (1) Word uses the real **Simplified Arabic

@@ -103,6 +103,36 @@ fn line_face_for(
     }
 }
 
+/// The five shaping features for a segment, in the order the shaper slices them:
+/// `[kern_off, liga, clig, hlig, dlig]`. The caller slices them by the kern gate
+/// (`from`) and by whether a ligature setting is present (`to`).
+fn shaping_features(
+    ligatures: Option<wordcraft_doc::props::Ligatures>,
+    complex: bool,
+    kern_off: wordcraft_fonts::Feature,
+) -> [wordcraft_fonts::Feature; 5] {
+    let mut all = match ligatures {
+        Some(l) => {
+            let [a, b, c, d] = ligature_features(l);
+            [kern_off, a, b, c, d]
+        }
+        None => [kern_off; 5],
+    };
+    // Word's Arabic shaper treats the Allah ligature (and the other `liga`
+    // ligatures of the Arabic font) as required shaping, not as the optional
+    // standard ligature: `w14:ligatures="none"` does not turn them off.
+    // Measured (round 23): this thesis's Normal style is "none", yet Word's
+    // PDF draws the Allah ligature (U+FDF2, 19.03 pt) in the Basmala, while
+    // harfrust with `liga=0` leaves lam+lam+heh as four separate glyphs
+    // (23.91 pt). So a complex-script segment keeps `liga` on even when the
+    // run's ligature setting turns it off; `clig`/`hlig`/`dlig` still follow
+    // the setting, and Latin runs are untouched.
+    if complex && ligatures.as_ref().is_some_and(|l| !l.standard) {
+        all[1] = wordcraft_fonts::feature_value(b"liga", 1);
+    }
+    all
+}
+
 impl<'a> Builder<'a> {
     /// Displayed form of `c` at run-relative byte `at` (Word › Numeral): one char in, one
     /// char out. `rtl` is the shaping direction; in Context mode `context` (from
@@ -194,10 +224,19 @@ impl<'a> Builder<'a> {
                 // in Simplified Arabic, the run's ascii font.) Whitespace keeps the complex
                 // face: its advance is a layout quantity the justification absorbs, and
                 // changing it would re-break every justified line.
+                // The move happens only when the cs font's FAMILY differs from the Latin
+                // font's: a run whose ascii and cs fonts are the same family (e.g. both
+                // "Simplified Arabic", the ascii one Regular and the cs one Bold) is a
+                // single-face run in Word — the Latin characters draw in the cs face's
+                // weight. (Round 23, p6: "Abstract" is `<w:b/>` with no `<w:bCs/>` in a
+                // run whose ascii and cs fonts are both Simplified Arabic; the old
+                // face-id test moved it to the Regular Latin face, +3.82 pt too wide,
+                // while Word draws it Bold.) A different weight of the same family is
+                // not a different face for this purpose.
                 _ if complex
                     && !wordcraft_doc::bidi::is_complex_script(dc)
                     && draws_something(dc)
-                    && primary_cs.is_some_and(|f| f.id() != latin.id())
+                    && primary_cs.is_some_and(|f| !f.family.eq_ignore_ascii_case(&latin.family))
                     && latin.covers(dc) =>
                 {
                     Some(latin)
@@ -578,13 +617,7 @@ impl<'a> Builder<'a> {
             // Khmer shaping builds its syllables (pre-base vowels, stacked signs) in `liga` and
             // `clig`, so a run's ligature setting never reaches Khmer text: Word ignores it there.
             let ligatures = rc.ligatures.filter(|_| !shape_text.chars().any(is_khmer));
-            let all = match ligatures {
-                Some(l) => {
-                    let [a, b, c, d] = ligature_features(l);
-                    [kern_off, a, b, c, d]
-                }
-                None => [kern_off; 5],
-            };
+            let all = shaping_features(ligatures, key.complex, kern_off);
             let from = usize::from(rc.kerned() || key.complex);
             let to = if ligatures.is_some() { all.len() } else { 1 };
             let features: &[wordcraft_fonts::Feature] = all.get(from..to).unwrap_or_default();
@@ -1043,5 +1076,35 @@ mod tests {
         assert_eq!(line_face_for(&key(None, true), "123", primary, None, Some(major)).map(|f| f.id()), Some(primary.id()));
         // A non-complex segment never takes a line face.
         assert_eq!(line_face_for(&key(Some(fallback), false), arabic, primary, None, Some(major)), None);
+    }
+
+    /// Word keeps the Allah ligature in Arabic text even when the run's
+    /// `w14:ligatures` is "none": it is required Arabic shaping, not the optional
+    /// standard ligature. (Round 23: this thesis's Normal style is "none", yet
+    /// Word's PDF draws the Allah ligature in the Basmala; without the fix the
+    /// shaper got `liga=0` and left lam+lam+heh as four separate glyphs, 23.91 pt
+    /// instead of 19.03 pt.)
+    #[test]
+    fn arabic_segment_keeps_liga_on_when_ligatures_are_none() {
+        use wordcraft_doc::props::Ligatures;
+        let kern_off = wordcraft_fonts::feature_value(b"kern", 0);
+        let liga_on = wordcraft_fonts::feature_value(b"liga", 1);
+        let liga_off = wordcraft_fonts::feature_value(b"liga", 0);
+        let none = Ligatures::from_ooxml("none").unwrap();
+        // A complex (Arabic) segment with ligatures="none" still gets liga=1.
+        let all = shaping_features(Some(none), true, kern_off);
+        assert_eq!(all[1], liga_on);
+        // ...while clig/hlig/dlig still follow the setting (off).
+        assert_eq!(all[2], wordcraft_fonts::feature_value(b"clig", 0));
+        assert_eq!(all[3], wordcraft_fonts::feature_value(b"hlig", 0));
+        assert_eq!(all[4], wordcraft_fonts::feature_value(b"dlig", 0));
+        // A Latin segment with ligatures="none" keeps liga off.
+        assert_eq!(shaping_features(Some(none), false, kern_off)[1], liga_off);
+        // "standardContextual" turns liga and clig on for both scripts.
+        let sc = Ligatures::from_ooxml("standardContextual").unwrap();
+        assert_eq!(shaping_features(Some(sc), true, kern_off)[1], liga_on);
+        assert_eq!(shaping_features(Some(sc), false, kern_off)[1], liga_on);
+        // No ligature setting at all: the shaper's defaults stay (all kern_off).
+        assert_eq!(shaping_features(None, true, kern_off), [kern_off; 5]);
     }
 }
