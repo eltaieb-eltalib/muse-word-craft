@@ -1602,6 +1602,61 @@ fn a_missing_roman_font_with_its_own_substitute_keeps_it() {
 }
 
 #[test]
+fn a_run_with_its_own_cstheme_draws_complex_text_in_the_theme_font() {
+    crate::test_fonts();
+    // Round 24: the Basmala draws in Times New Roman, whose Arabic has no reh+hah GPOS kern,
+    // so «الرحمن» is 56.47 pt in Word, 51.77 pt in Simplified Arabic. The digits of the year
+    // line (para 11) are the part a fixture-font test can see: they sit in a complex segment
+    // of a run carrying its own `w:cstheme`, and Word draws them in the theme font too.
+    let themed = |cstheme: bool| {
+        let mut d = Document::from_text("2026");
+        d.passthrough
+            .insert(wordcraft_doc::theme::THEME_FONTS_KEY.into(), std::sync::Arc::new("major\tscript\tArab\tTimes New Roman\n".as_bytes().to_vec()));
+        let p = d.para_mut(StoryRef::Body, &Path::top(0)).unwrap();
+        p.runs[0].props.font = Some("Source Sans 3".into());
+        p.runs[0].props.font_cs = Some("Source Sans 3".into());
+        p.runs[0].props.cs = Some(true);
+        if cstheme {
+            p.runs[0].props.font_cs_theme = Some(wordcraft_doc::props::ThemeFont::MajorBidi);
+        }
+        let l = lay(&d);
+        let Some(Placed::Lines { para, .. }) = l.pages[0].items.iter().find(|i| matches!(i, Placed::Lines { .. })) else { panic!("no text") };
+        let first = para.clusters.first().expect("a cluster");
+        para.styles[first.style as usize].face
+    };
+    let theme = wordcraft_fonts::word::resolve("Times New Roman", false, false).face;
+    let cs = wordcraft_fonts::word::resolve("Source Sans 3", false, false).face;
+    assert_ne!(theme, cs);
+    assert_eq!(themed(true), theme, "digits in a run with its own cstheme draw in the theme font");
+    assert_eq!(themed(false), cs, "without its own cstheme the run keeps its cs font");
+    // The theme arm sits before the Latin arm: digits of a bold-cs run take the theme face in
+    // its cs weight (Word draws the year «2026م» in Times New Roman Bold, not the Latin face's
+    // Regular). Here the Latin face is Times New Roman Regular and the cs font is Source Sans 3,
+    // so only the arm order separates the two.
+    let themed_bold = |cstheme: bool| {
+        let mut d = Document::from_text("2026");
+        d.passthrough
+            .insert(wordcraft_doc::theme::THEME_FONTS_KEY.into(), std::sync::Arc::new("major\tscript\tArab\tTimes New Roman\n".as_bytes().to_vec()));
+        let p = d.para_mut(StoryRef::Body, &Path::top(0)).unwrap();
+        p.runs[0].props.font = Some("Times New Roman".into());
+        p.runs[0].props.font_cs = Some("Source Sans 3".into());
+        p.runs[0].props.cs = Some(true);
+        p.runs[0].props.bold_cs = Some(true);
+        if cstheme {
+            p.runs[0].props.font_cs_theme = Some(wordcraft_doc::props::ThemeFont::MajorBidi);
+        }
+        let l = lay(&d);
+        let Some(Placed::Lines { para, .. }) = l.pages[0].items.iter().find(|i| matches!(i, Placed::Lines { .. })) else { panic!("no text") };
+        let first = para.clusters.first().expect("a cluster");
+        para.styles[first.style as usize].face
+    };
+    let theme_bold = wordcraft_fonts::word::resolve("Times New Roman", true, false).face;
+    assert_ne!(theme_bold, theme);
+    assert_eq!(themed_bold(true), theme_bold, "digits of a bold-cs cstheme run draw in the bold theme face");
+    assert_eq!(themed_bold(false), theme, "without its own cstheme the digits take the Latin face");
+}
+
+#[test]
 fn an_empty_section_mark_stays_on_a_full_page() {
     crate::test_fonts();
     use wordcraft_doc::section::SectionProps;

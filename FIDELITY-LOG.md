@@ -5,6 +5,40 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-05 — Fixes round 24: cstheme glyphs through the theme face + the theme line gap — p1 and p24 FIXED
+
+Report: `fixes-round24.md`. **Two root causes, both measured, both in the 8
+paragraphs carrying their own `w:cstheme`.** (1) **Basmala kern:** WC shaped
+cstheme runs in Simplified Arabic (reh+hah GPOS kern −4.69 pt) while Word
+shapes them through the theme face Times New Roman (no such kern) — proven at
+the shaper level first: real TNR (extracted read-only from the Win7 guest disk
+via `qemu-img convert` + `ntfscat`, installed as a host prerequisite, documented
+in `SETUP.md`) matches Word to ≤0.15 pt on all 11 probe words («الرحمن» 56.46
+vs 56.47; «الله» 19.03 vs 19.03, the U+FDF2 ligature forms). **Engine fix
+(`crates/layout/src/para/builder.rs`, `segment_keys`):** a run with its own
+`w:cstheme` draws its complex-script text — digits, punctuation and spaces
+included — in the theme face; the arm sits BEFORE the Latin arm (probe found the
+year «2026م» digits must be TNR Bold, the cs weight, not the Latin face's
+Regular). §29 test
+`a_run_with_its_own_cstheme_draws_complex_text_in_the_theme_font` (incl. the
+bold-cs arm-order variant; verified it fails with the arm disabled). (2)
+**Vertical drift:** Word INCLUDES the theme font's hhea line gap in a cstheme
+line's ascent — 4 independent pitch-into measurements match the gap to ≤0.12 pt
+(p24's 36 pt divider lines by 1.8 pt); Round 11's no-gap claim was circular (a
+pitch can only see the descent). **Engine fix:** `style()` uses
+`line_metrics` (gap included) for the theme line face; `line_metrics_no_gap`
+removed and its test updated to the new behaviour (§31). The fallback path did
+NOT regress (p21 unchanged, footnote position byte-identical). **Validation r39
+(100 pp): SSIM mean 0.9748 → 0.9756, median 0.9722 → 0.9724, min 0.9473 →
+0.9475; pages ≥ 0.95: 99 (was 98), ≥ 0.97: 71 (was 69). p1 0.9473 → 0.9848
+(Basmala widths now ≤0.07 pt off; baselines within ±0.2 pt on all 16 lines,
+was −0.8…−3.0; para-11 wrap fixed as a consequence — TNR spaces are wider),
+p24 0.9578 → 0.9943 (median |dy| 2.35 → 0.20). 2 pages improved, 0 regressed.**
+Layout suite 922 passed / 3 pre-existing hyphenation failures (same on the
+pristine tree); fonts suite 148 passed; fmt/clippy clean. Remaining: p91 root
+cause (now the worst page, 0.9475; diffuse ±0.1–0.2 pt, stroke width and Latin
+widths refuted), p19/p21/p22/p87, round-trip (Phase 15).
+
 ## 2026-12-05 — Fixes round 23: Allah ligature + same-family Latin face — p91 improved, 0 regressions
 
 Report: `fixes-round23.md`. **Two root causes, both measured.** (1) **Basmala

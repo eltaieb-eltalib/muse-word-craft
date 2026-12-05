@@ -121,6 +121,43 @@ footnote-height / `notes_limit` sensitivity is the Round 11 target.
 Like Simplified Arabic, verify Carlito is present (`fc-list | grep -i
 carlito`) before measuring — a host replacement wipes it.
 
+## System fonts prerequisite (Times New Roman — the theme font)
+
+The thesis's theme names **Times New Roman** as the major font for Arabic
+(`word/theme/theme1.xml`: `majorFont` `Arab` = Times New Roman), and runs
+carrying their own `w:cstheme="majorBidi"` draw their complex-script glyphs
+in it (Round 24: the cover's Basmala, «إعداد الطالبة», «إشراف:», the year
+line, and the chapter-2 divider). Without the real face installed, WordCraft
+resolves "Times New Roman" to its metric twin Liberation Serif, which has
+**no Arabic glyphs at all** — the cstheme runs would fall back to Simplified
+Arabic, whose reh+hah GPOS kern makes «الرحمن» 4.7 pt too narrow. The real
+face is a Microsoft font: do **not** bundle it into the repo (AGENTS.md
+§23–25). Fetch it from the Win7 guest (`C:\Windows\Fonts\times*.ttf`) by
+reading the disk image read-only (`qemu-img convert -l office-spss-ready`
++ `ntfscat`; the guest need not boot) and keep copies at
+`~/workspace/fonts/Times-New-Roman*.ttf` (survives a VM replacement):
+
+```sh
+# Genuine Microsoft files from the Win7 guest (2026-12-05, Round 24):
+# times.ttf    834,240 B  md5 01d51f020433ac2343dc03c097aac735
+# timesbd.ttf  840,736 B  md5 a0ca394c46c62f25631b7151bbdc2d88
+# timesi.ttf   661,244 B  md5 4e08287934414b094529e48aceba0c4b
+# timesbi.ttf  619,972 B  md5 325b7ab333620d3debaceea720b2ed27
+sudo mkdir -p /usr/share/fonts/truetype/times-new-roman
+sudo cp ~/workspace/fonts/Times-New-Roman*.ttf /usr/share/fonts/truetype/times-new-roman/
+sudo fc-cache
+fc-list | grep -i "times new roman"   # must show all four faces
+fc-match "Times New Roman"           # must print: times.ttf: "Times New Roman" "Regular"
+fc-match "Times New Roman:bold"      # must print: timesbd.ttf: "Times New Roman" "Bold"
+```
+
+Verified 2026-12-05 (Round 24): with the real face installed, the Basmala
+words match Word to **±0.07 pt** («الرحمن» 56.46 vs 56.47, «الرحيم» 48.35
+vs 48.41, «الله» 19.03 vs 19.03, «بسم» 26.71 vs 26.78); the Allah ligature
+U+FDF2 forms in it (single glyph gid 3020). The ReactOS `times.ttf` in
+`~/workspace/kush1.1/ReactOS-0.4.16/media/fonts/` is Liberation Serif
+renamed — no Arabic coverage — and is **not** usable as a substitute.
+
 ## Run (headless CLI)
 ```sh
 ./target/release/wordcraft-cli --help

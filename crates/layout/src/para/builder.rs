@@ -45,6 +45,9 @@ struct SegmentInput<'a> {
     primary_ea: Option<FaceRef>,
     run_face: Option<FaceRef>,
     ea_face: Option<FaceRef>,
+    /// The run's own `w:cstheme` theme face, when the run carries one: its complex
+    /// segments draw in it, not the named complex-script font (Round 24).
+    theme_glyph_face: Option<FaceRef>,
     sym: Option<SymbolRun<'a>>,
     levels: &'a [u8],
     lbase: usize,
@@ -144,7 +147,22 @@ impl<'a> Builder<'a> {
     }
 
     fn segment_keys(&self, input: SegmentInput<'_>) -> Vec<(usize, usize, SegKey)> {
-        let SegmentInput { text, rc, rc_cs, primary, primary_cs, primary_ea, run_face, ea_face, sym, levels, lbase, use_levels, context } = input;
+        let SegmentInput {
+            text,
+            rc,
+            rc_cs,
+            primary,
+            primary_cs,
+            primary_ea,
+            run_face,
+            ea_face,
+            theme_glyph_face,
+            sym,
+            levels,
+            lbase,
+            use_levels,
+            context,
+        } = input;
         let show = |c: char| sym.map_or(c, |m| m.show(c));
         let mut seg_start = 0;
         let mut cur: Option<SegKey> = None;
@@ -214,6 +232,25 @@ impl<'a> Builder<'a> {
                 (None, Some(k)) if with_base => k.face,
                 _ if !complex && east_asian(c) && primary_ea.is_some_and(|f| f.covers(c)) => primary_ea,
                 _ if !c.is_control() && c != SOFT_HYPHEN && run_face.is_some_and(|f| f.covers(dc)) => run_face,
+                // A run that itself carries `w:cstheme` draws its complex-script text — and
+                // the digits, punctuation and spaces inside it — in the theme font, not the
+                // named complex-script font: Word resolves the run's fonts through the theme,
+                // so the Basmala draws in Times New Roman, whose Arabic has no reh+hah GPOS
+                // kern (Round 24: «الرحمن» is 56.47 pt in Word, 51.77 pt in Simplified
+                // Arabic). Latin letters keep the Round 14 rule below (the run's Latin font);
+                // the arm fires only when the theme face covers the character, so a missing
+                // theme font leaves the named font in place. It sits before the Latin arm:
+                // digits and punctuation of a bold-cs run take the theme face in its cs
+                // weight (Word draws the year «2026م» in Times New Roman Bold, not the
+                // Latin face's Regular), and the colon of «إشراف:» likewise.
+                _ if complex
+                    && (wordcraft_doc::bidi::is_complex_script(dc) || !dc.is_alphabetic())
+                    && theme_glyph_face.is_some_and(|f| f.covers(dc))
+                    && !c.is_control()
+                    && c != SOFT_HYPHEN =>
+                {
+                    theme_glyph_face
+                }
                 // Word picks a character's font by its script, not by the run's direction: a
                 // Latin character in an RTL run draws in the run's Latin (ascii) font, and only
                 // a complex-script character draws in the cs font. The segment stays marked
@@ -272,9 +309,9 @@ impl<'a> Builder<'a> {
 
     /// The face a run's line height is measured from for a theme `slot`: the theme font for
     /// the script of the run's text, with the run's complex-script bold and italic. `None`
-    /// when the run has no complex-script text, or the document carries no theme fonts. The
-    /// glyphs stay in the run's named font; only the line height comes from this face (see
-    /// `style`).
+    /// when the run has no complex-script text, or the document carries no theme fonts.
+    /// The fallback path uses this face for the line height only; a run with its own
+    /// `w:cstheme` draws its complex-script glyphs in it too (see `theme_line_face`).
     fn theme_slot_face(&self, slot: wordcraft_doc::props::ThemeFont, rc_cs: &Option<Arc<ResolvedChar>>, text: &str) -> Option<FaceRef> {
         let cs = rc_cs.as_ref()?;
         let script = wordcraft_fonts::theme_script(text);
@@ -286,8 +323,9 @@ impl<'a> Builder<'a> {
     /// (its own `w:rPr`, not one inherited from a style or the document defaults): the theme
     /// font for the script of the run's text, with the run's complex-script bold and italic.
     /// `None` when the run names no theme slot of its own, or the document carries no theme
-    /// fonts. The glyphs stay in the run's named font; only the line height comes from this
-    /// face (see `style`).
+    /// fonts. A run with its own `w:cstheme` draws its complex-script glyphs in this face
+    /// too (see `segment_keys`); only the line height comes from it for the fallback path
+    /// (see `style` and `line_face_for`).
     fn theme_line_face(&self, rc_cs: &Option<Arc<ResolvedChar>>, text: &str) -> Option<FaceRef> {
         let slot = rc_cs.as_ref()?.font_cs_theme_direct?;
         self.theme_slot_face(slot, rc_cs, text)
@@ -323,11 +361,15 @@ impl<'a> Builder<'a> {
             }
         }
         let size = rc.draw_size() * if small { 0.8 } else { 1.0 };
-        // A run whose `w:cstheme` resolves through the theme takes its line height from the theme
-        // font, without the hhea line gap (Word for Windows): the glyphs stay in the run's font.
+        // A run whose `w:cstheme` resolves through the theme takes its line height from the
+        // theme font, hhea line gap included: Word for Windows puts the gap above the
+        // ascent (Round 24: the Basmala baseline sits 22.22 pt below the top margin, not
+        // 21.39 pt, and every pitch INTO a cstheme line exceeds the no-gap pitch by the
+        // gap — p24's 36 pt divider lines by 1.8 pt). The glyphs draw in the theme font
+        // too (see `segment_keys`).
         let (a, d, k) = match line_face {
             Some(lf) => {
-                let (a, d) = wordcraft_fonts::word::line_metrics_no_gap(&lf);
+                let (a, d) = wordcraft_fonts::word::line_metrics(&lf);
                 (a, d, size as f64 / lf.upem.max(1.0))
             }
             None => {
@@ -457,15 +499,16 @@ impl<'a> Builder<'a> {
         // Complex-script characters (Persian, Arabic…) use the run's complex-script font, size,
         // bold and italic.
         let rc_cs: Option<Arc<ResolvedChar>> = text.chars().any(|c| rc.uses_complex(c)).then(|| Arc::new(rc.complex()));
-        // A run that itself carries `w:cstheme` takes its line height from the theme font, not
-        // the named complex-script font: Word gives a 24 pt Basmala in Simplified Arabic the
-        // Times New Roman line (26.58 pt) when the run carries `w:cstheme="majorBidi"`, because
-        // the theme's majorBidi font for Arabic is Times New Roman. A run that merely inherits
-        // `w:cstheme` — from `w:docDefaults` or a style — keeps its named font's line height in
-        // Word (this thesis's headings inherit `majorBidi` from their style and still take the
-        // Simplified Arabic line). The glyphs stay in the named font; only the line height
-        // changes. Resolved once per run (the theme font is the same for the whole run) and
-        // passed to `style` for complex segments only.
+        // A run that itself carries `w:cstheme` takes its line height AND its complex-script
+        // glyphs from the theme font, not the named complex-script font: Word gives a 24 pt
+        // Basmala in Simplified Arabic the Times New Roman line (27.60 pt, gap included) and
+        // Times New Roman glyphs when the run carries `w:cstheme="majorBidi"`, because the
+        // theme's majorBidi font for Arabic is Times New Roman. A run that merely inherits
+        // `w:cstheme` — from `w:docDefaults` or a style — keeps its named font's line height
+        // and glyphs in Word (this thesis's headings inherit `majorBidi` from their style and
+        // still take the Simplified Arabic line). Resolved once per run (the theme font is the
+        // same for the whole run) and passed to `segment_keys` for complex segments and to
+        // `style` for the line height.
         let theme_line_face = self.theme_line_face(&rc_cs, text);
         // When the run's complex-script font lacks the script and the text fell back to
         // another face, Word draws the substitute in the theme's major font for the script
@@ -537,6 +580,7 @@ impl<'a> Builder<'a> {
             primary_ea,
             run_face,
             ea_face,
+            theme_glyph_face: theme_line_face,
             sym,
             levels,
             lbase,

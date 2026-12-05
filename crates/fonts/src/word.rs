@@ -733,35 +733,18 @@ fn hhea_line(ascender: i16, descender: i16, line_gap: i16) -> (f64, f64) {
     (f64::from(ascender) + f64::from(line_gap.max(0)), f64::from(descender).abs())
 }
 
-/// A line's (ascent, descent) from hhea values without the line gap: what Word for Windows
-/// measures a theme font's line by (a 24 pt Basmala in Times New Roman is 26.58 pt, the
-/// ascent + descent alone; with the 87-unit gap it would be 27.60).
-fn hhea_line_no_gap(ascender: i16, descender: i16) -> (f64, f64) {
-    (f64::from(ascender), f64::from(descender).abs())
-}
-
 /// The line (ascent, descent) in units of an `upem` em that Word gives the classic PostScript
 /// families: their Windows counterparts' spacing, though Apple's own Times and Courier are one em
 /// tall (hhea 0.75 / -0.25, no gap). Measured in Word for Mac on synthetic documents (single
 /// spacing, 11 and 20 pt): Times lines lie exactly as far apart as Times New Roman's (hhea 1825 /
 /// -443, gap 87 per 2048), Courier's as Courier New's (1705 / -615, no gap). On Windows, Word
-/// draws a "Times" document in Times New Roman anyway.
-/// The line (ascent, descent) in units of an `upem` em that Word gives the classic PostScript
-/// families: their Windows counterparts' spacing, though Apple's own Times and Courier are one em
-/// tall (hhea 0.75 / -0.25, no gap). Measured in Word for Mac on synthetic documents (single
-/// spacing, 11 and 20 pt): Times lines lie exactly as far apart as Times New Roman's (hhea 1825 /
-/// -443, gap 87 per 2048), Courier's as Courier New's (1705 / -615, no gap). On Windows, Word
-/// draws a "Times" document in Times New Roman anyway. `include_gap` is whether the hhea line
-/// gap counts (Word for Mac: yes; a theme font's line in Word for Windows: no).
-fn borrowed_line_gap(family: &str, upem: f64, include_gap: bool) -> Option<(f64, f64)> {
+/// draws a "Times" document in Times New Roman anyway. The gap counts: a theme font's line in
+/// Word for Windows includes it (Round 24: the Basmala baseline sits 22.22 pt below the top
+/// margin at 24 pt, the gap included; the no-gap reading of the same measurement was circular
+/// — a pitch can only see the descent).
+fn borrowed_line_gap(family: &str, upem: f64) -> Option<(f64, f64)> {
     let (a, d) = match family.trim().to_ascii_lowercase().as_str() {
-        "times" => {
-            if include_gap {
-                hhea_line(1825, -443, 87)
-            } else {
-                hhea_line_no_gap(1825, -443)
-            }
-        }
+        "times" => hhea_line(1825, -443, 87),
         "courier" => hhea_line(1705, -615, 0),
         _ => return None,
     };
@@ -774,40 +757,18 @@ fn borrowed_line_gap(family: &str, upem: f64, include_gap: bool) -> Option<(f64,
 /// usWinAscent/usWinDescent; Times and Courier borrow their Windows counterparts' (see
 /// [`borrowed_line_gap`]).
 pub fn line_metrics(face: &crate::FontFace) -> (f64, f64) {
-    line_metrics_gap(face, true)
-}
-
-/// Line metrics for a face in font units without the hhea line gap: (ascent, descent), both
-/// positive. Word for Windows measures a theme font's line this way — a 24 pt Basmala set in
-/// Times New Roman (hhea 1825 / -443, gap 87 per 2048) takes 26.58 pt, the ascent + descent
-/// alone; with the gap it would be 27.60. Used for the line height of a run whose `w:cstheme`
-/// resolves through the theme, where the theme font's gap is not part of the line. The
-/// general single-spacing metric ([`line_metrics`], gap included, as Word for Mac measures)
-/// is unchanged.
-pub fn line_metrics_no_gap(face: &crate::FontFace) -> (f64, f64) {
-    line_metrics_gap(face, false)
-}
-
-fn line_metrics_gap(face: &crate::FontFace, include_gap: bool) -> (f64, f64) {
-    static CACHE: OnceLock<Mutex<HashMap<(u32, bool), (f64, f64)>>> = OnceLock::new();
+    static CACHE: OnceLock<Mutex<HashMap<u32, (f64, f64)>>> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Some(v) = cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&(face.id(), include_gap)) {
+    if let Some(v) = cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&face.id()) {
         return *v;
     }
     let mut v = (face.ascent.max(1.0), face.descent.abs());
-    if let Some(m) = borrowed_line_gap(&face.family, face.upem, include_gap) {
+    if let Some(m) = borrowed_line_gap(&face.family, face.upem) {
         v = m;
     } else if let Some(f) = face.skrifa() {
-        // hhea ascender + descender (+ line gap above the ascent, unless the caller asked
-        // without it); OS/2 win metrics only when the hhea values are missing, and never more
-        // than twice the em.
-        let hhea = f.hhea().ok().map(|h| {
-            if include_gap {
-                hhea_line(h.ascender().to_i16(), h.descender().to_i16(), h.line_gap().to_i16())
-            } else {
-                hhea_line_no_gap(h.ascender().to_i16(), h.descender().to_i16())
-            }
-        });
+        // hhea ascender + descender + line gap above the ascent; OS/2 win metrics only when
+        // the hhea values are missing, and never more than twice the em.
+        let hhea = f.hhea().ok().map(|h| hhea_line(h.ascender().to_i16(), h.descender().to_i16(), h.line_gap().to_i16()));
         let win = f.os2().ok().map(|o| (o.us_win_ascent() as f64, o.us_win_descent() as f64));
         let ok = |m: &(f64, f64)| m.0 > 0.0 && m.0 + m.1 <= face.upem * 2.0;
         if let Some(m) = hhea.filter(ok) {
@@ -816,7 +777,7 @@ fn line_metrics_gap(face: &crate::FontFace, include_gap: bool) -> (f64, f64) {
             v = m;
         }
     }
-    cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert((face.id(), include_gap), v);
+    cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(face.id(), v);
     v
 }
 
@@ -835,31 +796,33 @@ mod tests {
         assert_eq!(hhea_line(1000, i16::MIN, 0), (1000.0, 32768.0));
     }
 
-    /// Word for Windows measures a theme font's line without the hhea line gap: a 24 pt Basmala
-    /// in Times New Roman (hhea 1825 / -443, gap 87 per 2048) takes 26.58 pt, the ascent +
-    /// descent alone; with the gap it would be 27.60. The general metric keeps the gap.
+    /// A theme font's line INCLUDES the hhea line gap, in Word for Windows as for Mac: a
+    /// 24 pt Basmala in Times New Roman (hhea 1825 / -443, gap 87 per 2048) takes 27.60 pt,
+    /// not 26.58 pt (Round 24: the Basmala baseline sits 22.22 pt below the 72 pt top
+    /// margin — the 21.39 pt no-gap ascent is 0.83 pt short — and every pitch INTO a
+    /// cstheme line exceeds the no-gap pitch by the gap; the earlier no-gap reading rested
+    /// on a pitch measurement, which can only see the descent). The general metric keeps
+    /// the gap too.
     #[test]
-    fn a_theme_fonts_line_leaves_the_gap_out() {
-        assert_eq!(hhea_line_no_gap(1825, -443), (1825.0, 443.0));
-        assert_eq!(borrowed_line_gap("Times", 2048.0, false), Some((1825.0, 443.0)));
-        // Liberation Serif is Times New Roman's metric twin: its line without the gap is the
-        // 26.58 pt Word gives the Basmala at 24 pt, and with the gap 27.60 pt.
+    fn a_theme_fonts_line_includes_the_gap() {
+        assert_eq!(borrowed_line_gap("Times", 2048.0), Some((1912.0, 443.0)));
+        // Liberation Serif is Times New Roman's metric twin: its line with the gap is the
+        // 27.60 pt Word gives the Basmala at 24 pt.
         let face = resolve("Liberation Serif", false, false).face;
-        assert_eq!(line_metrics_no_gap(&face), (1825.0, 443.0));
         assert_eq!(line_metrics(&face), (1912.0, 443.0));
-        let (a, d) = line_metrics_no_gap(&face);
-        assert!(((a + d) / 2048.0 * 24.0 - 26.578).abs() < 0.01);
+        let (a, d) = line_metrics(&face);
+        assert!(((a + d) / 2048.0 * 24.0 - 27.598).abs() < 0.01);
     }
 
     #[test]
     fn times_and_courier_take_their_windows_counterparts_line() {
         // Apple's Times has 2048 units to the em, Times New Roman's line is 1.15 em.
-        assert_eq!(borrowed_line_gap("Times", 2048.0, true), Some((1912.0, 443.0)));
-        assert_eq!(borrowed_line_gap(" times ", 1000.0, true), Some((1912.0 / 2.048, 443.0 / 2.048)));
-        assert_eq!(borrowed_line_gap("Courier", 2048.0, true), Some((1705.0, 615.0)));
+        assert_eq!(borrowed_line_gap("Times", 2048.0), Some((1912.0, 443.0)));
+        assert_eq!(borrowed_line_gap(" times ", 1000.0), Some((1912.0 / 2.048, 443.0 / 2.048)));
+        assert_eq!(borrowed_line_gap("Courier", 2048.0), Some((1705.0, 615.0)));
         // Only those two: the Windows fonts themselves, and other Mac fonts, keep their own.
         for family in ["Times New Roman", "Courier New", "Helvetica", "Hoefler Text", "Palatino", ""] {
-            assert_eq!(borrowed_line_gap(family, 2048.0, true), None, "{family}");
+            assert_eq!(borrowed_line_gap(family, 2048.0), None, "{family}");
         }
     }
 
