@@ -60,10 +60,26 @@ Do **not** bundle `simpo.ttf` into this repo: it is a proprietary Monotype
 font, and the repo's clean-room rules (AGENTS.md §23–25) keep font files
 out of app repos (they belong in craft-fonts) and forbid copying another
 product's assets. The installed-font path is the mechanism this codebase
-intends ("Proprietary font requests use installed fonts"). Only the
-Regular face is installed here; Word's reference PDF also embeds a real
-`Simplified Arabic,Bold`, which WordCraft synthesises from Regular
-(`synth_bold`) — a genuine bold face is a known follow-up.
+intends ("Proprietary font requests use installed fonts"). The **Bold** face
+is installed as well (Round 22): Word's reference PDF embeds a real
+`Simplified Arabic,Bold` for the title and bold headings, and WordCraft
+renders those in the real face (the title word المستهلكين measures 129.8 pt
+in both, vs 120.5 pt with synthesised bold). Fetch it from the Win7 guest
+(`C:\Windows\Fonts\simpbdo.ttf`, 116,376 B, md5
+`55f991fdf8b6fafeea3407839babafd9`); keep a copy at
+`~/workspace/fonts/Simplified-Arabic-Bold.ttf` (survives a VM replacement)
+and install it beside the Regular face:
+
+```sh
+sudo cp ~/workspace/fonts/Simplified-Arabic-Bold.ttf /usr/share/fonts/truetype/simplified-arabic/simpbdo.ttf
+sudo fc-cache
+fc-match "Simplified Arabic:bold"   # must print: simpbdo.ttf: "Simplified Arabic" "Bold"
+```
+
+Note the `w:bCs` rule (Round 22, `crates/doc/src/resolve.rs`): Word applies bold to
+complex-script text only via `w:bCs`, so a run with `<w:b/>` but no `<w:bCs/>`
+(table headers, TOC entries) renders in the Regular face even though the Bold
+face is installed — the real face is used only where the run carries `w:bCs`.
 
 ## System fonts prerequisite (Carlito — Calibri's metric twin)
 

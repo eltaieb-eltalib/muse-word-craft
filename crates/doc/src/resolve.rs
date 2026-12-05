@@ -134,11 +134,17 @@ impl ResolvedChar {
             size_cs: c.size_cs.or(c.size).unwrap_or(crate::props::DEFAULT_FONT_SIZE).clamp(1.0, 1638.0),
             // A run marked complex script (`w:cs`) is bold and italic only by `w:bCs` and `w:iCs`:
             // Word draws Thai with `<w:b/><w:cs/>` and no `w:bCs` upright and plain (measured in
-            // Word for Windows). Other runs, including those no DOCX marked, still borrow the
-            // Latin values. The size keeps borrowing `w:sz` until generated styles carry a
-            // `w:szCs` (#4197).
-            bold_cs: c.bold_cs.or(c.bold.filter(|_| c.cs != Some(true))).unwrap_or(false),
-            italic_cs: c.italic_cs.or(c.italic.filter(|_| c.cs != Some(true))).unwrap_or(false),
+            // Word for Windows). The same holds for an RTL run even without `w:cs`: Word decides
+            // complex-script from the characters, not the element, so an Arabic run with `<w:b/>`
+            // but no `<w:bCs/>` renders upright and plain — measured in this thesis, whose table
+            // headers (`<w:b/>`, `<w:rtl/>`, no `<w:bCs/>`, 11 pt Simplified Arabic) Word draws
+            // in the regular face only (its PDF carries no Bold face on those pages, and the
+            // "المحور" header matches the regular advance 23.8 pt, not the bold face's 24.9 pt),
+            // while its title (which carries `<w:bCs/>`) uses the real Bold face. Other runs,
+            // including those no DOCX marked, still borrow the Latin values. The size keeps
+            // borrowing `w:sz` until generated styles carry a `w:szCs` (#4197).
+            bold_cs: c.bold_cs.or(c.bold.filter(|_| c.cs != Some(true) && c.rtl != Some(true))).unwrap_or(false),
+            italic_cs: c.italic_cs.or(c.italic.filter(|_| c.cs != Some(true) && c.rtl != Some(true))).unwrap_or(false),
         }
     }
     /// The formatting complex-script text in this run is drawn with: the complex-script font,
@@ -681,5 +687,30 @@ mod tests {
         let back: ResolvedPara = serde_json::from_value(v).unwrap();
         assert_eq!(back.padding, [0.0; 4]);
         assert_eq!(back, ResolvedPara { padding: [0.0; 4], ..p });
+    }
+
+    /// Complex-script bold/italic come only from `w:bCs`/`w:iCs`, never borrowed from the Latin
+    /// `w:b`/`w:i`, for an RTL run — Word decides complex-script from the characters, not the
+    /// `w:cs` element. Measured in Word: this thesis's table headers (`<w:b/>`, `<w:rtl/>`,
+    /// no `<w:bCs/>`) render in the regular face, while its title (which carries `<w:bCs/>`)
+    /// uses the real Bold face. A run that is neither RTL nor `w:cs`-marked still borrows the
+    /// Latin values (the pre-existing behaviour for Latin runs).
+    #[test]
+    fn rtl_run_borrows_no_latin_bold_for_complex_script() {
+        let s = StyleSheet::builtin();
+        // RTL run with Latin bold only: Latin stays bold, complex-script does not.
+        let rtl_bold = s.resolve_char(None, &CharProps { bold: Some(true), italic: Some(true), rtl: Some(true), ..Default::default() });
+        assert!(rtl_bold.bold && rtl_bold.italic);
+        assert!(!rtl_bold.bold_cs && !rtl_bold.italic_cs);
+        // The same run with explicit complex-script bold/italic: complex-script is bold/italic.
+        let rtl_bold_cs =
+            s.resolve_char(None, &CharProps { bold: Some(true), bold_cs: Some(true), italic_cs: Some(true), rtl: Some(true), ..Default::default() });
+        assert!(rtl_bold_cs.bold_cs && rtl_bold_cs.italic_cs);
+        // A run that is neither RTL nor cs-marked still borrows the Latin values.
+        let ltr_bold = s.resolve_char(None, &CharProps { bold: Some(true), italic: Some(true), ..Default::default() });
+        assert!(ltr_bold.bold_cs && ltr_bold.italic_cs);
+        // An explicitly cs-marked run never borrows, as before.
+        let cs_bold = s.resolve_char(None, &CharProps { bold: Some(true), cs: Some(true), ..Default::default() });
+        assert!(!cs_bold.bold_cs);
     }
 }

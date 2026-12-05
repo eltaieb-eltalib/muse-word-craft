@@ -5,6 +5,32 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-05 — Fixes round 22: real Simplified Arabic Bold + the `w:bCs` rule — p1/p12/p77 FIXED
+
+Report: `fixes-round22.md`. **Two root causes.** (1) Word uses the real **Simplified Arabic
+Bold** face for the title and bold headings; WordCraft had only the Regular face and synthesised
+bold. Title words measured 9.3 pt narrow (المستهلكين 120.5 vs Word 129.8); the face was fetched
+from the Win7 guest (`C:\Windows\Fonts\simpbdo.ttf`, 116,376 B, md5
+`55f991fdf8b6fafeea3407839babafd9`, weight 700) and installed as a host prerequisite
+(`/usr/share/fonts/truetype/simplified-arabic/simpbdo.ttf`, copy at
+`~/workspace/fonts/Simplified-Arabic-Bold.ttf`) — **not in the repo** (proprietary Monotype
+face, AGENTS.md §25); `SETUP.md` now documents it. A bold-face-only probe (r36) fixed the
+targets but regressed 30 pages (p91 0.9607 → 0.9106), proving (2): **Word bolds
+complex-script text only via `w:bCs`** — table headers carry `<w:b/>` with no `<w:bCs/>` and
+Word draws them in the Regular face (its p91 PDF embeds no Bold face; "المحور" 23.8 pt regular,
+not 24.9 pt bold). **Engine fix (`crates/doc/src/resolve.rs`):** `bold_cs`/`italic_cs` no
+longer borrow the Latin values for RTL runs either (`c.cs != Some(true) && c.rtl != Some(true)`),
+plus regression test `rtl_run_borrows_no_latin_bold_for_complex_script` (§29). **Validation r37
+(100 pp): SSIM mean 0.9719 → 0.9741, median 0.9712 → 0.9722, min 0.9241 → 0.9365; pages ≥ 0.90:
+100 of 100 (98 ≥ 0.95). p1 FIXED 0.9241 → 0.9471 (+0.0230), p12 0.9442 → 0.9724 (+0.0282),
+p77 0.9504 → 0.9822 (+0.0318); p86–p89 improved slightly; 39 pages improved, 13 regressed
+(worst p91 −0.0242, now the worst page at 0.9365; p6 −0.0125), 48 neutral. Net clearly
+positive, fix kept.** Remaining: p91 (Table 12 data band ink slightly low, 9.7 vs Word 10.1),
+p1 Basmala (الرحمن −4.7 pt, الله +4.9 pt — regular face, not bold; a separate root cause),
+p6. Doc suite 357 passed / 0 failed; layout suite 920 passed / 3 pre-existing hyphenation
+failures (verified identical on the clean tree); fmt/clippy/layers clean; reference md5s
+unchanged; VM booted from snapshot only to fetch the font, then shut down.
+
 ## 2026-12-05 — Fixes round 21: the second factor is line composition — p61 FIXED, all 100 pages ≥ 0.90
 
 Report: `fixes-round21.md`. **Engine changed: `word_overrun_cap(n_spaces)` refit to
