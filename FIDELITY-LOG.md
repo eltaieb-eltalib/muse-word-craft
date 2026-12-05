@@ -5,6 +5,29 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-05 — Round 28: the 0.12 pt grid — mechanism PROVEN, fix REVERTED (it regressed)
+
+Report: `fixes-round28.md`. **Mechanism found and proven in synthetic probes, implemented as
+engine r48, measured on the thesis — and REVERTED. r48 vs r47: mean SSIM 0.9789 → 0.9779
+(−0.0010), 12 pages improved >0.002, 32 pages regressed >0.002, 56 neutral; pages ≥0.97 fell
+90 → 80; min 0.9580 → 0.9546; pixdiff mean 1.699 → 1.777. Page count stays 100 pp. p91
+0.9580 → 0.9546, p49 0.9671 → 0.9612, p67 0.9678 → 0.9616 — all three targets regressed.
+The tree is back at the Round 27 engine (r47); the r48 render and metrics are kept as evidence.**
+Word 2013 lays a paragraph's lines on a 1/600-inch (0.12 pt) grid: consecutive baselines differ
+by multiples of 0.12 pt, cumulatively from the first baseline (probe28/28b/28c/28d, fontmap Tm);
+the first baseline is snapped to the grid (0.02 + k×0.12) and sometimes one step lower (DROP),
+with the DROP rule `pitch_mod > 0.06 AND 0.02 < asc_mod < 0.08 AND 0.05 < desc_mod < 0.09`
+fitting 24/24 probe points (a fit, not a derived law). **Proof it works where it fires: p72,
+first baseline 90.88 → 90.74 (dy 0.00) and every following line exact, SSIM +0.0093.** The
+regression is a gating fault: the DROP snap was gated on the paragraph's first chunk
+(`l0 == 0`), but most thesis pages start with a continuation line of a paragraph begun on the
+previous page, so no snap fires there and the pitch quantization leaves a constant ~+0.12
+offset that measures worse than r47's oscillation. p91 needs a separate table row-top
+quantization (its single-line rows are n=0 in their own cell paragraphs). Next round:
+per-chunk page-top anchor snap for continuations, then re-test the pitch quantization alone,
+then the table row-top quantization. Layout suite 929 passed / 3 pre-existing hyphenation
+failures after the revert; fmt/clippy/layers clean.
+
 ## 2026-12-05 — Round 27: the trailing space hangs on left-to-right-base lines (p22/p23 FIXED)
 
 Report: `fixes-round27.md`. **One engine fix, validated. p22 0.9636 → 0.9763
