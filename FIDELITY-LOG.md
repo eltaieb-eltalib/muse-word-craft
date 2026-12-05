@@ -5,6 +5,29 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-05 — Round 30: the cell DROP rule, re-derived (p91, p86, p82 FIXED)
+
+Report: `fixes-round30.md`. **One engine fix, shipped (engine r53). r53 vs r51: mean SSIM
+0.9817 → 0.9818 (+0.0001), median 0.9791 → 0.9798 (+0.0007), min 0.9535 → 0.9565 (p91,
++0.0030); pixdiff mean 1.477 → 1.471. 2 pages improved >0.002, 0 regressed >0.002.
+Page count stays 100 pp.** Two Word 2013 probes (probe30, probe30b) prove the DROP is a
+property of the cell context, not of the metrics alone: identical Reg11 1.0× paragraphs
+match WordCraft exactly (FLOOR) at page top but DROP by a full grid step (−0.14) in a
+cell. The D-series (same metrics, vmod varied in 0.05 steps) pins the cell deficit δ ∈
+(0.04, 0.06]. **Adopted cell rule: DROP ⟺ pitch_mod > 0.06 AND vmod < 0.05 — fits 19/20
+cell points** (both thresholds are fits, not derived laws; known miss: Bold14 1.0× cell
+drops at vmod 0.08 — no Bold14 cells occur in the thesis). Applied as a place-time snap
+in `place_table`'s `place` closure, computed from the absolute first baseline (the
+Round 29 Build D mechanism, now with the correct rule). Targets: p91 0.9535 → 0.9565,
+p86 0.9732 → 0.9752, p82 0.9791 → 0.9808, p87/p88 +0.0007/+0.0008. **p91 is still
+worst (0.9565):** its tables are fixed (per-line dy +0.15 → +0.05, exact Tm baselines
+dy 0.00), but its body text still sits +0.12…+0.14 (body snap floors where Word drops —
+a body-flow root cause) and Table 12's "(…)" second lines sit ~+1.9–2.0 off (two-line
+cell pitch). Side finding: r52's p4 +0.0039 (a page with NO tables) is attributed to
+Build D's flow.rs gate widening (`rp.bidi` → `rp.bidi || bidi_rtl`) — follow-up lead,
+test it alone. Layout suite 932 passed / 3 pre-existing hyphenation failures; fmt/clippy/
+layers clean. Release binary md5 `888044f2d6c5f31ba038c4437e2d49a8`.
+
 ## 2026-12-05 — Round 29: the 0.12 pt grid, per-chunk snap FIXED (p47/p49/p50/p67) — table path reverted
 
 Report: `fixes-round29.md`. **Four builds, one shipped (engine r51). r51 vs r47: mean SSIM

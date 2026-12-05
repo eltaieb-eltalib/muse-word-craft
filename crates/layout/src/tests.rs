@@ -15017,6 +15017,33 @@ fn chunk_first_baseline_snaps_to_the_grid() {
     assert!((90.84 + shift - 90.74).abs() < 0.01, "p47 should snap to 90.74, got {}", 90.84 + shift);
 }
 
+/// A table cell's first baseline snaps to Word's 0.12 pt grid, dropping one step
+/// below the floor when the cell rule fires (round 30, probe30/probe30b).
+#[test]
+fn cell_first_baseline_snaps_to_the_grid() {
+    use crate::flow::{cell_baseline_shift, cell_first_baseline_drops};
+    // An 11 pt single-spaced cell line (pitch 18.23, remainder 0.115) drops when its
+    // baseline sits low in its grid cell: probe30 B1, WC 85.48 -> Word 85.34.
+    assert!(cell_first_baseline_drops(18.23, 0.02), "the probe cell line should drop");
+    // The same line takes the floor when its baseline sits high in its grid cell:
+    // probe30b D1, WC 113.12 (vmod 0.06) -> Word 113.06.
+    assert!(!cell_first_baseline_drops(18.23, 0.06), "the grid phase is too high to drop");
+    // ... and when the pitch remainder is small: probe30b C1, an 11 pt 1.1x cell
+    // (pitch 20.06, remainder 0.018), WC 85.48 -> Word 85.46, the floor.
+    assert!(!cell_first_baseline_drops(20.06, 0.02), "the pitch remainder is too small to drop");
+    // The shifted baseline sits on the grid, one step below the floor when it drops.
+    let shift = cell_baseline_shift(85.48, 18.23);
+    assert!((85.48 + shift - 85.34).abs() < 0.01, "B1 should snap to 85.34, got {}", 85.48 + shift);
+    let shift = cell_baseline_shift(113.12, 18.23);
+    assert!((113.12 + shift - 113.06).abs() < 0.01, "D1 should snap to 113.06, got {}", 113.12 + shift);
+    // Known miss (round 30): a Bold 14 single-spaced cell drops at vmod 0.08 in Word
+    // (probe30b C5, WC 89.02 -> Word 88.82), but this rule takes the floor (88.94).
+    // No Bold 14 cells occur in the measured thesis; the miss is recorded here rather
+    // than chased with a wider band.
+    let shift = cell_baseline_shift(89.02, 23.28);
+    assert!((89.02 + shift - 88.94).abs() < 0.01, "C5 takes the floor under this rule, got {}", 89.02 + shift);
+}
+
 /// Justified Arabic lines stretch their spaces, never their words: Word
 /// 2013 does not use the tatweel (kashida) to justify a line in this
 /// thesis — its reference PDF carries only 2 tatweels in the whole

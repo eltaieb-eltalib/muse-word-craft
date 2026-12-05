@@ -1,7 +1,7 @@
 use super::boxes::{BoxInput, clear_of_float_tables, layout_box};
 use super::ctx::{Ctx, with_pct_base};
 use super::floats::{WrapArea, align_in, body_wraps};
-use super::flow::again;
+use super::flow::{again, cell_baseline_shift};
 use super::headers::{begins_section, header_items_cap, header_table_areas, placed_cost};
 use super::notes::table_notes;
 use super::page::{PageBuilder, PageFrame, page_frame};
@@ -259,10 +259,36 @@ pub(crate) fn place_table(ctx: &mut Ctx, pb: &mut PageBuilder, t: &wordcraft_doc
     let repeated_height: f32 = header_rows.iter().filter_map(|i| tl.rows.get(*i)).map(|r| r.height).sum();
     let place = |pb: &mut PageBuilder, row: &table::RowLayout| {
         let (x, y) = (pb.col_x() + tl.x, pb.y);
+        // Hoisted before `pb.page()`: reading `pb.web` inside that borrow is E0503.
+        let web = pb.web;
         if let Some(pg) = pb.page() {
             for it in &row.items {
                 let mut it = it.clone();
                 it.translate(x, y);
+                // Snap a cell chunk's first baseline to Word's 0.12 pt grid (round 30).
+                // A cell's lines are laid out inside a box before the table knows which
+                // page they land on, so the body flow's snap never runs for them; the snap
+                // has to be computed here, at placement, from the absolute first baseline.
+                // Same gates as the body flow's snap (never in the web view, RTL only,
+                // skipped when the first line carries an inline object — a picture sets
+                // `text_asc` to its height, which is not a font metric), but the cell
+                // DROP rule (`cell_first_baseline_drops`), not the body's: the probes show
+                // the cell drop ignores the body's ascent/descent bands. The shift is
+                // render-time only, like the body's: the flow below is untouched.
+                if !web
+                    && let Placed::Lines { para, l0, y, .. } = &it
+                    && (para.rp.bidi || para.bidi_rtl)
+                    && let Some(first) = para.lines.get(*l0)
+                    && !para.clusters.get(first.c0..first.c1).is_some_and(|cs| cs.iter().any(|c| matches!(c.kind, super::para::ClKind::Object(_))))
+                {
+                    let v = *y + (first.baseline - first.top);
+                    let shift = cell_baseline_shift(v, first.height);
+                    if shift != 0.0
+                        && let Placed::Lines { baseline_shift, .. } = &mut it
+                    {
+                        *baseline_shift = shift;
+                    }
+                }
                 pg.items.push(it);
             }
         }

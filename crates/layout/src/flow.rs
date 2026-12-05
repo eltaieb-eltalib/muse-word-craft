@@ -312,6 +312,45 @@ pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32) -> f
     (target - v64) as f32
 }
 
+/// Whether a table cell's first baseline drops one grid step below the floor (round 30).
+/// A cell's lines are laid out inside a box before the table knows which page they land
+/// on, so the body flow's snap never runs for them — the snap has to happen at placement
+/// time, from the absolute first baseline (see `place_table`). The rule is NOT the body's
+/// rule: synthetic probes in Word 2013 (probe30/probe30b, 20 cell points) show the cell
+/// drop ignores the body's ascent/descent bands — an 11 pt single-spaced cell drops
+/// (ascent remainder 0.017, descent 0.098, both outside the body bands) while a page-top
+/// paragraph with the same metrics takes the floor. What the cell points do fit, 19 of
+/// 20, is a pitch gate plus a grid-phase gate: the pitch remainder must clear 0.06 (an
+/// 11 pt 1.1x cell at 0.018, a Bold 11 cell at 0.049 and a 16 pt single cell at 0.003
+/// all take the floor) and the baseline must sit in the lower part of its grid cell.
+/// The phase threshold is 0.05, the midpoint of the observed gap: mid-page 11 pt cells
+/// drop at vmod 0.00–0.04 and take the floor at 0.06–0.11 (the space_after sweep), so
+/// the threshold sits in (0.04, 0.06]. It is a fit to that gap, not a derived law.
+/// Known miss (1 of 20): a Bold 14 single-spaced cell drops at vmod 0.08 — its deficit
+/// is larger than 0.05. No Bold 14 cells occur in the measured thesis, so the miss is
+/// recorded, not chased.
+pub(crate) fn cell_first_baseline_drops(pitch: f32, vmod: f32) -> bool {
+    let m = |v: f32| v.rem_euclid(LINE_GRID);
+    m(pitch) > 0.06 && vmod < 0.05
+}
+
+/// The render-time baseline shift for a table cell's lines: the floor grid point below
+/// the absolute first baseline, one step lower when it drops (see
+/// `cell_first_baseline_drops`). Same f64 grid math as `chunk_baseline_shift`: the
+/// shift moves every line of the placed chunk by the same amount, so the pitch chain
+/// stays intact — Word's cell lines sit a uniform 0.14 pt below WordCraft's, pitches
+/// unchanged (probe30b multi-row table: all three rows drop by exactly 0.14).
+pub(crate) fn cell_baseline_shift(v: f32, pitch: f32) -> f32 {
+    let grid = f64::from(LINE_GRID);
+    let phase = f64::from(GRID_PHASE);
+    let v64 = f64::from(v);
+    let k = ((v64 - phase) / grid + 1e-9).floor();
+    let floor = k * grid + phase;
+    let vmod = (v64 - floor) as f32;
+    let target = if cell_first_baseline_drops(pitch, vmod) { floor - grid } else { floor };
+    (target - v64) as f32
+}
+
 struct Flow<'a> {
     p: &'a Paragraph,
     block: usize,
