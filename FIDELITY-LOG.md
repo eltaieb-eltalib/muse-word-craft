@@ -28,7 +28,7 @@ yet Word treats them oppositely). Reverted build kept as evidence in
 `fixes-round32/r56-reverted/`. Probe32 B-chain proves Word's cumulative rounding
 is an absolute-floor model (`floor_0.02(v + k·p − 0.05)`, 30/30 lines), which needs
 per-line shifts through `Placed::Lines` — a refactor for a later round. Layout
-suite 932 passed / 3 pre-existing hyphenation failures; fmt/clippy/layers clean.
+suite 933 passed / 3 pre-existing hyphenation failures; fmt/clippy/layers clean.
 Release binary md5 `2c095205c29f39d4aadb23006b1dcae9` (r56 reverted:
 `ac0543bfa19016d2a36cae6829d19514`). Host incident: two release builds were
 SIGTERM-killed mid-compile by the runtime (~8–15 min); retrying resumed

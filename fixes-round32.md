@@ -183,13 +183,16 @@ Word inputs reused from round 31 — same reference PDF).
 
 SSIM does not move because a 0.12 pt shift is 0.25 px at 150 dpi; the baseline
 table in §1 is the measurement that matters. Worst pages unchanged: 91 (0.9626),
-87 (0.9712), 88 (0.9717), 12 (0.9723), 89 (0.9724).
+87 (0.9712), 88 (0.9717), 12 (0.9723), 89 (0.9733).
 
 Checks: `cargo fmt --all --check`, `cargo clippy -p wordcraft-layout
 --all-targets -- -D warnings`, `cargo xtask layers` all clean. Layout suite:
-932 passed / 3 failed (pre-existing hyphenation) / 2 ignored; one timing test
-(`a_megabyte_long_word_lays_out_quickly`) failed once under full-suite load
-(18.1 s) and passes alone in 6.9 s — load flakiness, unrelated to this change.
+933 passed / 3 failed / 2 ignored — the 3 failures are the pre-existing
+hyphenation failures (`auto_hyphenation_breaks_long_words`,
+`fragmented_hidden_text_lays_out_like_the_visible_text`,
+`hyphenation_and_proofing_follow_each_runs_language`), identical to the
+round-31 baseline; the timing test `a_megabyte_long_word_lays_out_quickly`
+passes in this run.
 Release binary md5 `2c095205c29f39d4aadb23006b1dcae9` (r56 reverted binary:
 `ac0543bfa19016d2a36cae6829d19514`).
 
