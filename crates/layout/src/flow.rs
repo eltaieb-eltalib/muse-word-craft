@@ -192,10 +192,10 @@ fn place_para_alone(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, block: u
 fn strip_mark(page: &mut Page, drawn: usize, keep_others: bool) {
     let tail = page.items.split_off(drawn.min(page.items.len()));
     page.items.extend(tail.into_iter().filter_map(|item| match item {
-        Placed::Lines { story, path, para, l0, l1, x, y, turn } if para.label.is_some() => {
+        Placed::Lines { story, path, para, l0, l1, x, y, turn, baseline_shift } if para.label.is_some() => {
             let mut bare = (*para).clone();
             bare.label = None;
-            Some(Placed::Lines { story, path, para: Arc::new(bare), l0, l1, x, y, turn })
+            Some(Placed::Lines { story, path, para: Arc::new(bare), l0, l1, x, y, turn, baseline_shift })
         }
         Placed::Lines { story, .. } if story == DECOR_STORY && !keep_others => None,
         line @ Placed::Lines { .. } => Some(line),
@@ -264,6 +264,54 @@ struct Fit {
 
 /// A body paragraph being placed: its layout and what it was laid out for, which change as it is
 /// laid out again for the columns and pages it runs onto.
+/// Word 2013 lays a paragraph's baselines on a 1/600-inch (0.12 pt) grid (round 28):
+/// consecutive baselines differ by multiples of 0.12 pt, and the grid's phase is 0.02 pt,
+/// so baselines sit at 0.02 + k * 0.12. The pitch quantization
+/// (`Breaker::quantize_line_grid`) quantizes a paragraph's baselines relative to its first
+/// baseline, so unless that first baseline is itself on the grid the whole paragraph sits a
+/// constant offset above Word's — which is why the quantization alone regressed (round 29,
+/// build A: 33 pages worse, mean 0.9789 -> 0.9778).
+const LINE_GRID: f32 = 0.12;
+/// Phase of Word's baseline grid: baselines sit at 0.02 + k * 0.12 (round 28, probe28c).
+const GRID_PHASE: f32 = 0.02;
+
+/// Whether a line's first baseline drops one grid step below the floor (round 28,
+/// re-derived from 24 probe points with 0 mismatches): the pitch's remainder is large while
+/// the ascent and descent remainders sit in narrow bands. Round 29 build C adds the
+/// grid-phase gate: the drop only fires when the baseline sits in the LOWER half of its
+/// grid cell (`vmod < 0.06`). The thesis proved the metric-only rule over-fires — p47,
+/// p45, p22 and p28 all satisfy the metric bands but Word takes the floor there (their
+/// baselines sit at vmod 0.09–0.11), while p72, p66 and p50 drop at vmod 0.00–0.02 and the
+/// probe drops at 0.020 and 0.050. The 0.06 threshold is the cell midpoint, inside the
+/// observed gap (0.050, 0.090); it is a fit to that gap, not a derived law.
+pub(crate) fn first_baseline_drops(pitch: f32, asc: f32, desc: f32, vmod: f32) -> bool {
+    let m = |v: f32| v.rem_euclid(LINE_GRID);
+    m(pitch) > 0.06 && (0.02..0.08).contains(&m(asc)) && (0.05..0.09).contains(&m(desc)) && vmod < LINE_GRID / 2.0
+}
+
+/// The render-time baseline shift that puts a chunk's first baseline on Word's grid: the
+/// floor grid point below it, one step lower when it drops. `v` is the chunk's first
+/// baseline in absolute (page) coordinates; `pitch`, `asc` and `desc` are that line's
+/// height and text ascent/descent. The shift is the same for every chunk of one paragraph
+/// (all its lines share the first baseline's grid offset), so the pitch chain stays
+/// intact across pages — which is why the snap must be per-placement, not a change to the
+/// shared `ParaLayout` (that would move lines already placed on the previous page).
+///
+/// The grid math is done in f64 with a 1e-9 epsilon: in f32, a baseline exactly on the
+/// grid — p50's 90.86, (90.86 − 0.02) / 0.12 = 757.0 — floored one step low (756), so the
+/// floor came out 90.74 and the drop pushed it to 90.62, a −0.24 shift where Word wants
+/// −0.12 (round 29 build B).
+pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32) -> f32 {
+    let grid = f64::from(LINE_GRID);
+    let phase = f64::from(GRID_PHASE);
+    let v64 = f64::from(v);
+    let k = ((v64 - phase) / grid + 1e-9).floor();
+    let floor = k * grid + phase;
+    let vmod = (v64 - floor) as f32;
+    let target = if first_baseline_drops(pitch, asc, desc, vmod) { floor - grid } else { floor };
+    (target - v64) as f32
+}
+
 struct Flow<'a> {
     p: &'a Paragraph,
     block: usize,
@@ -759,7 +807,43 @@ impl<'a> Flow<'a> {
         {
             edges.up = (y - end).max(0.0);
         }
-        let end = push_para(&mut items, (StoryRef::Body, &[self.block as u32]), &self.pl, (l0, l1), (x, y), self.width, edges);
+        let end = {
+            // Snap the chunk's first baseline to Word's 0.12 pt grid (round 29). The pitch
+            // quantization leaves a paragraph's baselines at its first baseline's grid offset,
+            // so the snap must fire for every chunk — including a continuation chunk (l0 > 0)
+            // starting a page, where the shared layout cannot move. It is render-time only:
+            // the flow below is untouched. RTL only (the probe measured only that; the Latin
+            // multiple-spacing test pins baseline-top constant) and never in the web view.
+            // Skipped when the first line carries an inline object: a picture sets `text_asc`
+            // to its height, which is not a font metric, so the DROP rule misfires there
+            // (round 28). The shift is set on the one Lines item `push_para` just placed
+            // (this vec is fresh, so it is unambiguous); `push_para` itself stays at seven
+            // arguments.
+            let baseline_shift = if !pb.web && self.pl.rp.bidi {
+                match self.pl.lines.get(l0) {
+                    Some(first)
+                        if !self
+                            .pl
+                            .clusters
+                            .get(first.c0..first.c1)
+                            .is_some_and(|cs| cs.iter().any(|c| matches!(c.kind, para::ClKind::Object(_)))) =>
+                    {
+                        let v = y + (first.baseline - first.top);
+                        chunk_baseline_shift(v, first.height, first.text_asc, first.text_desc)
+                    }
+                    _ => 0.0,
+                }
+            } else {
+                0.0
+            };
+            let end = push_para(&mut items, (StoryRef::Body, &[self.block as u32]), &self.pl, (l0, l1), (x, y), self.width, edges);
+            if baseline_shift != 0.0
+                && let Some(Placed::Lines { baseline_shift: placed, .. }) = items.iter_mut().find(|it| matches!(it, Placed::Lines { .. }))
+            {
+                *placed = baseline_shift;
+            }
+            end
+        };
         pb.para_end = Some((pb.pages.len(), pb.col, end));
         // Late floats whose anchor line came here after all are placed with these lines.
         self.late.piece = (pb.pages.len(), pb.col);
@@ -1033,6 +1117,8 @@ fn line_numbers(ctx: &mut Ctx, pb: &mut PageBuilder, pl: &ParaLayout, (l0, l1): 
                 x: pb.col_x() - dist - w,
                 y: ly,
                 turn: TextDirection::Horizontal,
+                // A line number is its own placement, not a body chunk: no grid snap.
+                baseline_shift: 0.0,
             });
         }
     }

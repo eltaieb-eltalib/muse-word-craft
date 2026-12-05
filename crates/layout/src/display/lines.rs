@@ -27,6 +27,9 @@ pub(super) struct LineRender<'a, 'authors, 'author_doc> {
     pub authors: &'authors Authors<'author_doc>,
     pub alpha: f32,
     pub down: bool,
+    /// Render-time baseline shift for the placed chunk (Word's 0.12 pt grid snap,
+    /// round 29): added to every line's baseline, nothing else moves.
+    pub baseline_shift: f32,
 }
 
 struct LineContext<'a, 'authors, 'author_doc> {
@@ -58,7 +61,7 @@ impl LineContext<'_, '_, '_> {
 }
 
 pub(super) fn lines(input: LineRender<'_, '_, '_>, out: &mut Vec<Draw>) {
-    let LineRender { doc, story, path, pl, range, origin: (x, y), opts, authors, alpha, down } = input;
+    let LineRender { doc, story, path, pl, range, origin: (x, y), opts, authors, alpha, down, baseline_shift } = input;
     let (l0, l1) = (range.start, range.end);
     let Some(first) = pl.lines.get(l0) else { return };
     let para = doc.para(story, path);
@@ -70,7 +73,7 @@ pub(super) fn lines(input: LineRender<'_, '_, '_>, out: &mut Vec<Draw>) {
     for li in l0..l1 {
         let Some(line) = pl.lines.get(li) else { continue };
         let top = y + (line.top - first.top);
-        let base = top + (line.baseline - line.top);
+        let base = top + (line.baseline - line.top) + baseline_shift;
         let bottom = top + line.height;
         let ctx = LineContext { doc, story, path, pl, para, line, li, x, top, base, bottom, opts, authors, alpha, down, auto };
         comment_backgrounds(&ctx, out);

@@ -1327,7 +1327,7 @@ fn split_row_with(row: &RowLayout, cut: f32, whole_cells: bool) -> Option<(RowLa
                 continue;
             }
             match it {
-                Placed::Lines { story, path, para, l0, l1, x, y, turn } => {
+                Placed::Lines { story, path, para, l0, l1, x, y, turn, baseline_shift } => {
                     let base = para.lines.get(*l0).map(|l| l.top).unwrap_or(0.0);
                     if split > *l0 {
                         a.push(Placed::Lines {
@@ -1339,6 +1339,8 @@ fn split_row_with(row: &RowLayout, cut: f32, whole_cells: bool) -> Option<(RowLa
                             x: *x,
                             y: *y,
                             turn: *turn,
+                            // The head keeps its first line and its place: its snap stays.
+                            baseline_shift: *baseline_shift,
                         });
                     }
                     if split < *l1 {
@@ -1352,6 +1354,9 @@ fn split_row_with(row: &RowLayout, cut: f32, whole_cells: bool) -> Option<(RowLa
                             x: *x,
                             y: top - shift,
                             turn: *turn,
+                            // The tail is a new placement on another page: the head's snap
+                            // belongs to its first line, not to this one.
+                            baseline_shift: 0.0,
                         });
                     }
                 }

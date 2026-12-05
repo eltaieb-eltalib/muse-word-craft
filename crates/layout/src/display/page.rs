@@ -491,7 +491,7 @@ fn item_in(doc: &Document, it: &Placed, opts: &DisplayOptions, authors: &Authors
             spun(*spin, *rect, vec![Draw::Clip { rect: *rect, items: inner }], out)
         }
         Placed::Cell { .. } | Placed::Object { .. } => {}
-        Placed::Lines { story, path, para, l0, l1, x, y, turn } if turn.is_turned() => {
+        Placed::Lines { story, path, para, l0, l1, x, y, turn, .. } if turn.is_turned() => {
             let mut items = Vec::new();
             lines(
                 LineRender {
@@ -505,6 +505,8 @@ fn item_in(doc: &Document, it: &Placed, opts: &DisplayOptions, authors: &Authors
                     authors,
                     alpha,
                     down: *turn == TextDirection::Down,
+                    // Turned text is placed by its frame, not by the body flow: no grid snap.
+                    baseline_shift: 0.0,
                 },
                 &mut items,
             );
@@ -519,9 +521,22 @@ fn item_in(doc: &Document, it: &Placed, opts: &DisplayOptions, authors: &Authors
             }
             out.push(Draw::Turned { x: *x, y: *y, turn: *turn, items });
         }
-        Placed::Lines { story, path, para, l0, l1, x, y, .. } => {
-            lines(LineRender { doc, story: *story, path, pl: para, range: *l0..*l1, origin: (*x, *y), opts, authors, alpha, down: false }, out)
-        }
+        Placed::Lines { story, path, para, l0, l1, x, y, baseline_shift, .. } => lines(
+            LineRender {
+                doc,
+                story: *story,
+                path,
+                pl: para,
+                range: *l0..*l1,
+                origin: (*x, *y),
+                opts,
+                authors,
+                alpha,
+                down: false,
+                baseline_shift: *baseline_shift,
+            },
+            out,
+        ),
     }
 }
 

@@ -5,6 +5,30 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-05 — Round 29: the 0.12 pt grid, per-chunk snap FIXED (p47/p49/p50/p67) — table path reverted
+
+Report: `fixes-round29.md`. **Four builds, one shipped (engine r51). r51 vs r47: mean SSIM
+0.9789 → 0.9817 (+0.0028), median 0.9759 → 0.9791, min 0.9535 (p91, unchanged); pages ≥0.97:
+90 → 99; pixdiff mean 1.699 → 1.477. 34 pages improved >0.002, 0 regressed >0.002. Page count
+stays 100 pp.** Build A (pitch quantization alone, r49): regressed, mean 0.9778, 33 pages worse.
+Build B (per-chunk snap, r50): mixed, mean 0.9796, 34 improved but 20 regressed — two faults
+found by signed-dy diagnosis: (1) an f32 float bug in the floor (p50's 90.86 is exactly on the
+grid, floored one step low, δ = −0.24 instead of −0.12); (2) the DROP rule over-fires (p47/p45/
+p22/p28 satisfy the metric bands but Word takes the floor — their baselines sit at vmod
+0.09–0.11, while drops sit at 0.00–0.05). Build C fixes both — f64 grid math with a 1e-9
+epsilon, and a grid-phase gate (`vmod < 0.06`, the cell midpoint, a fit to the observed gap, not
+a derived law) — and ships. Targets: p47 0.9671 → 0.9790, p49 0.9671 → 0.9763, p50 0.9747 →
+0.9799, p67 0.9678 → 0.9769, p72 stays fixed at 0.9805. Build D (a place-time snap for table
+cells, r52): measured and REVERTED — a wash (mean identical, p4 +0.0039, p100 −0.0026); the
+table pages barely moved because the DROP bands (fit to SA16 1.5×) don't fire for 11pt
+single-spaced cell lines (asc_mod ≈ 0.02, desc_mod ≈ 0.10), so only the −0.02 floor snap
+applies while Word drops the cell lines a full step. **p91 (0.9535, worst) is still open:** its
+row tops already match Word to ≤0.10 pt, so row-top quantization (≤0.06 pt of movement) is NOT
+the fix — the DROP rule needs re-deriving for 11pt cells from Word probes. p25 needs the UPPER
+grid point (not cleanly separable from FLOOR). Layout suite 931 passed / 3 pre-existing
+hyphenation failures; fmt/clippy/layers clean. Revert verified: the release binary md5 is again
+`2869a2e16ca1c2b2884a59b968c19bd9`, byte-identical to r51's.
+
 ## 2026-12-05 — Round 28: the 0.12 pt grid — mechanism PROVEN, fix REVERTED (it regressed)
 
 Report: `fixes-round28.md`. **Mechanism found and proven in synthetic probes, implemented as

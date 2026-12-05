@@ -6,6 +6,10 @@ pub enum Placed {
     /// Lines `l0..l1` of a paragraph; `y` is the top of line `l0`; `x` the column's left edge.
     /// Turned lines (a table cell's text direction) run as `turn` says from the page point
     /// (`x`, `y`): see [`turn_point`].
+    /// `baseline_shift` moves the lines' baselines at render time only (the flow, and the
+    /// lines already placed on earlier pages, are untouched): Word 2013 snaps a paragraph's
+    /// first baseline to its 0.12 pt grid (round 28), and a continuation chunk's first line
+    /// needs the same snap even though the shared `ParaLayout` cannot move (round 29).
     Lines {
         story: StoryRef,
         path: Path,
@@ -15,6 +19,7 @@ pub enum Placed {
         x: f32,
         y: f32,
         turn: TextDirection,
+        baseline_shift: f32,
     },
     Fill {
         rect: Rect,

@@ -9,6 +9,15 @@ use super::{Align, Arc, Level, LevelSuffix, LineSpacing, MathJc, ParaLayout, Tab
 /// Narrow cells and float spans must retain their usable width.
 const MIN_LINE_WIDTH: f32 = 1.0;
 
+/// Word 2013 lays a paragraph's lines on a 1/600-inch (0.12 pt) grid (Round 28):
+/// consecutive baselines differ by multiples of 0.12 pt, cumulatively from the
+/// paragraph's first baseline — Word's pitches for a 1.5x Simplified Arabic 16 pt
+/// paragraph alternate 39.84 / 39.72 pt around the true 39.78 pt pitch, and every
+/// body baseline sits at 0.02 (mod 0.12). Only the baselines move: the line tops,
+/// heights and the paragraph height stay exactly as broken, so pagination cannot
+/// change (a version that also quantized the tops broke four tests).
+const LINE_GRID: f32 = 0.12;
+
 /// What a paragraph's lines are broken with: the paragraph's measures and the state the lines
 /// are broken in, from one to the next.
 struct Breaker<'e> {
@@ -793,8 +802,28 @@ impl<'e> Breaker<'e> {
         }
     }
 
+    /// Snap each line's baseline to the 0.12 pt grid, cumulatively from the
+    /// paragraph's first baseline: `baseline(n) = anchor +
+    /// round((baseline(n) - anchor) / 0.12) * 0.12`. Scoped to right-to-left
+    /// paragraphs: the grid was measured on Arabic text, and the Latin probes
+    /// show a different mechanism (a version that quantized all paragraphs broke
+    /// `multiple_line_spacing_adds_its_leading_below_the_text`, whose
+    /// baseline-minus-top must stay constant for Latin multiple spacing).
+    /// The anchor itself is not snapped here — the page-top anchor snap (Round 29)
+    /// moves it at render time, per placement.
+    fn quantize_line_grid(&mut self) {
+        if !self.rtl_para {
+            return;
+        }
+        let Some(anchor) = self.lines.first().map(|l| l.baseline) else { return };
+        for line in &mut self.lines {
+            line.baseline = anchor + ((line.baseline - anchor) / LINE_GRID).round() * LINE_GRID;
+        }
+    }
+
     /// Store the lines and the paragraph's height, and move the label into place.
     fn finish(mut self, pl: &mut ParaLayout) {
+        self.quantize_line_grid();
         self.hang_drop_cap(pl);
         pl.height = self.top;
         pl.row_est = self.est_h;

@@ -173,7 +173,7 @@ fn pagination_write_styles(out: &mut String, para: &ParaLayout) {
 /// One placed paragraph line range and its styles.
 fn pagination_write_lines(out: &mut String, ii: usize, item: &Placed, doc: Option<&Document>) {
     use std::fmt::Write as _;
-    let Placed::Lines { story, path, para, l0, l1, x, y, turn } = item else {
+    let Placed::Lines { story, path, para, l0, l1, x, y, turn, .. } = item else {
         return;
     };
     let text = doc.and_then(|d| d.para(*story, path)).map(|p| p.text.chars().take(96).collect::<String>());
@@ -6585,7 +6585,17 @@ fn split_row_rejects_a_hostile_cut() {
     let Some(Placed::Lines { story, path, para, .. }) = l.pages[0].items.iter().find(|i| matches!(i, Placed::Lines { .. })).cloned() else {
         panic!("no line")
     };
-    let line = |y: f32| Placed::Lines { story, path: path.clone(), para: para.clone(), l0: 0, l1: 1, x: 0.0, y, turn: TextDirection::Horizontal };
+    let line = |y: f32| Placed::Lines {
+        story,
+        path: path.clone(),
+        para: para.clone(),
+        l0: 0,
+        l1: 1,
+        x: 0.0,
+        y,
+        turn: TextDirection::Horizontal,
+        baseline_shift: 0.0,
+    };
     let row = |height: f32, bottom: f32| RowLayout {
         edge: 0.0,
         height,
@@ -11961,7 +11971,7 @@ fn a_split_row_moves_shading_below_the_cut_with_it() {
         let Some(Placed::Lines { story, path, para, .. }) = l.pages[0].items.iter().find(|i| matches!(i, Placed::Lines { .. })).cloned() else {
             panic!("no line")
         };
-        Placed::Lines { story, path, para, l0: 0, l1: 1, x: 0.0, y, turn: TextDirection::Horizontal }
+        Placed::Lines { story, path, para, l0: 0, l1: 1, x: 0.0, y, turn: TextDirection::Horizontal, baseline_shift: 0.0 }
     };
     let fill = |y: f32, h: f32| Placed::Fill { rect: wordcraft_geom::Rect::new(0.0, y, 100.0, h), color: wordcraft_doc::props::Rgb(200, 0, 0) };
     // The row's own shading (from its top) and a nested cell's shading starting below the cut.
@@ -14934,6 +14944,77 @@ fn a_justified_right_to_left_line_keeps_its_trailing_space() {
     // cluster edge is at the right margin, not a space past it.
     let edge = line.vis.iter().map(|v| v.x + v.w).fold(0.0f32, f32::max);
     assert!((edge - line.right).abs() < 1.0, "a justified line's trailing space is inside the column: edge {edge}, margin {}", line.right);
+}
+
+/// A right-to-left paragraph's baselines sit on Word 2013's 0.12 pt grid
+/// (Round 28): consecutive baselines differ by multiples of 0.12 pt,
+/// cumulatively from the paragraph's first baseline. Word's pitches for a
+/// 1.5x Simplified Arabic 16 pt paragraph alternate 39.84 / 39.72 pt around
+/// the true 39.78 pt pitch; without the quantization the baselines differ by
+/// the true pitch, which is not a multiple of 0.12.
+#[test]
+fn line_baselines_sit_on_the_0_12pt_grid() {
+    crate::test_fonts();
+    use wordcraft_doc::props::CharProps;
+    let chr = CharProps { size: Some(11.0), font: Some("Inter".into()), font_cs: Some("Inter".into()), rtl: Some(true), ..Default::default() };
+    let text = "Impact of social media on consumer trust and purchasing decisions. ".repeat(4);
+    let mut p = wordcraft_doc::Paragraph::with_text(&text, chr);
+    p.props.bidi = Some(true);
+    let mut d = Document::new();
+    d.body = vec![wordcraft_doc::para_block(p)];
+    let l = lay(&d);
+    let Some(Placed::Lines { para, .. }) = l.pages[0].items.iter().find(|i| matches!(i, Placed::Lines { .. })) else { panic!("no text") };
+    assert!(para.lines.len() > 2, "the paragraph wraps to several lines");
+    for pair in para.lines.windows(2) {
+        let diff = pair[1].baseline - pair[0].baseline;
+        let nearest = (diff / 0.12).round() * 0.12;
+        assert!((diff - nearest).abs() < 0.01, "baselines differ by {diff}, not a multiple of 0.12 pt");
+    }
+}
+
+/// A chunk's first baseline snaps to Word's 0.12 pt grid (round 29): the pitch
+/// quantization leaves a paragraph's baselines at its first baseline's grid offset, so
+/// without the snap a continuation chunk starting a page sits a constant offset above
+/// Word's — the quantization alone regressed 33 pages (build A, r49). The snap is the
+/// floor grid point below the first baseline, one step lower when it drops (round 28).
+#[test]
+fn chunk_first_baseline_snaps_to_the_grid() {
+    use crate::flow::{chunk_baseline_shift, first_baseline_drops};
+    // A line that drops: pitch remainder 0.07, ascent remainder 0.05, descent 0.07,
+    // with its baseline in the lower half of its grid cell.
+    let (pitch, asc, desc) = (39.79, 13.01, 5.11);
+    assert!(first_baseline_drops(pitch, asc, desc, 0.02), "the probe line should drop");
+    // The same line with a pitch remainder of 0.03 does not drop.
+    assert!(!first_baseline_drops(39.75, asc, desc, 0.02), "the pitch remainder is too small to drop");
+    // The same line does not drop when its baseline sits in the upper half of its grid
+    // cell (round 29 build C: p47/p45/p22/p28 at vmod 0.09-0.11 take the floor, p72/p66
+    // at 0.02 drop).
+    assert!(!first_baseline_drops(pitch, asc, desc, 0.10), "the grid phase is too high to drop");
+    // The shifted baseline sits on the grid (0.02 + k * 0.12): one step below the floor
+    // when it drops, on the floor otherwise. The shift never moves a baseline up, and by
+    // at most two grid steps.
+    for (v, drops) in [(100.0, true), (100.0, false), (84.98, true), (84.98, false)] {
+        let (p, a, d) = if drops { (pitch, asc, desc) } else { (39.75, asc, desc) };
+        let shift = chunk_baseline_shift(v, p, a, d);
+        assert!((-0.25..=0.001).contains(&shift), "shift {shift} out of range for v={v}");
+        let snapped = v + shift;
+        let phase = (snapped - 0.02).rem_euclid(0.12);
+        assert!(phase < 0.01 || phase > 0.11, "snapped baseline {snapped} is not on the grid");
+        // The expected floor, in f64 like the implementation: f32 div_euclid floors a
+        // baseline exactly on the grid one step low (round 29 build B, p50).
+        let k = ((f64::from(v) - 0.02) / 0.12 + 1e-9).floor();
+        let floor = (k * 0.12 + 0.02) as f32;
+        let want = if drops { floor - 0.12 } else { floor };
+        assert!((snapped - want).abs() < 0.01, "snapped {snapped} != target {want}");
+    }
+    // p50 (round 29 build C): the baseline sits exactly on the grid (90.86, 757 steps),
+    // so the floor is itself and the drop lands on 90.74, Word's value — not 90.62.
+    let shift = chunk_baseline_shift(90.86, pitch, asc, desc);
+    assert!((90.86 + shift - 90.74).abs() < 0.01, "p50 should snap to 90.74, got {}", 90.86 + shift);
+    // p47 (round 29 build C): the same metrics, but the baseline sits 0.10 above its
+    // floor, so it takes the floor (90.74), not the drop (90.62).
+    let shift = chunk_baseline_shift(90.84, pitch, asc, desc);
+    assert!((90.84 + shift - 90.74).abs() < 0.01, "p47 should snap to 90.74, got {}", 90.84 + shift);
 }
 
 /// Justified Arabic lines stretch their spaces, never their words: Word

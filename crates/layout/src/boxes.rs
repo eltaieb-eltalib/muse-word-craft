@@ -632,7 +632,7 @@ pub(crate) fn fit_box(items: Vec<Placed>, height: f32) -> Vec<Placed> {
             continue;
         }
         match it {
-            Placed::Lines { story, path, para, l0, l1, x, y, turn } => {
+            Placed::Lines { story, path, para, l0, l1, x, y, turn, baseline_shift } => {
                 let Some(first) = para.lines.get(l0) else { continue };
                 let mut end = l0;
                 for k in l0..l1 {
@@ -644,7 +644,7 @@ pub(crate) fn fit_box(items: Vec<Placed>, height: f32) -> Vec<Placed> {
                     kept_line = true;
                 }
                 if end > l0 {
-                    out.push(Placed::Lines { story, path, para, l0, l1: end, x, y, turn });
+                    out.push(Placed::Lines { story, path, para, l0, l1: end, x, y, turn, baseline_shift });
                 }
             }
             Placed::Fill { rect, color } if rect.y < limit => {
@@ -899,7 +899,8 @@ pub(crate) fn push_para(
         return y;
     };
     let h = last.top + last.height - first.top;
-    let lines = Placed::Lines { story, path: Path(path.to_vec()), para: pl.clone(), l0, l1, x, y, turn: TextDirection::Horizontal };
+    let lines =
+        Placed::Lines { story, path: Path(path.to_vec()), para: pl.clone(), l0, l1, x, y, turn: TextDirection::Horizontal, baseline_shift: 0.0 };
     // The line a paragraph shares with the one before, whose mark is hidden, shows that one's
     // shading and borders: this one's start on its own next line, without a top border (Word, #3986).
     let shared = l0 == 0 && pl.shares_line();
