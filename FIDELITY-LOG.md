@@ -5,6 +5,40 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-05 — Fixes round 25: footnote Arabic in the theme font, punctuation stays in the cs font, table bottom border — p19/p21/p91 FIXED
+
+Report: `fixes-round25.md`. **Three root causes, all measured.** (1)
+**Footnote Arabic:** Word draws the 2,913 footnote Arabic characters in
+Times New Roman 9.96 pt; WordCraft drew them in Simplified Arabic 10.0 pt
+(the line height already came from the theme font since Round 11; only the
+drawing face was wrong). **Engine fix (`crates/layout/src/para/builder.rs`,
+new `fallback_glyph_face` + arm in `segment_keys`):** a complex-script
+character the run's cs font lacks draws in the theme's major font for the
+script. **36 footnote pages improved >0.002** (p19 0.9540 → 0.9719, p21
+0.9566 → 0.9714, p20 +0.0068); the TNR+Arabic page set matches Word's 38
+pages exactly. (2) **Punctuation in RTL runs:** Word draws `%` and `(`
+`)` of table cells in Arial (the run's cs font) while digits/`.` draw in
+Simplified Arabic; the Round 14 Latin arm moved everything. **Engine fix
+(`latin_face_char`):** by bidi class — L/EN and number-internal separators
+move to the Latin face, other neutrals stay in the cs font; AN digits stay
+too. (3) **Table bottom border:** Word's bottom rule sits with its bottom
+edge on the table's bottom edge ([237.62, 238.10]); WordCraft drew it half
+a width below (+0.74). **Engine fix (`crates/layout/src/table.rs`,
+`finish_table_rows`):** the last row's bottom rule moves up by half a width;
+inside rules unchanged. Table 1 bottom centre 238.60 → 238.10 (Word 237.86);
+**14 table pages improved >0.002** (p91 0.9475 → 0.9580, p87/p88/p89
++0.0035/+0.0037/+0.0037). **Validation r40 (100 pp): SSIM mean 0.9756 →
+0.9782, median 0.9724 → 0.9756, min 0.9475 → 0.9580; pages ≥ 0.95: 100 (was
+99), ≥ 0.97: 84 (was 71). 50 pages improved >0.002, 0 regressed.** p22
+unchanged (0.9595 — it has no footnote Arabic in Word; root cause open).
+Layout suite 925 passed / 3 pre-existing hyphenation failures; doc suite
+357 passed; fmt/clippy clean; layers OK. Three §29 tests, each verified to
+fail without its fix. Remaining: p91 baseline offset (+0.08–0.17 pt, at the
+measurement noise floor) + ~0.18 pt table-height excess, p22, round-trip
+(Phase 15). Note: a concurrent worker's fourth fix in this round (bidi-level
+`%` direction, p86-89) is NOT in this commit or the r40 render — preserved
+in `~/workspace/r25-scratch/sibling-bidi-fix.patch`, awaiting its own render.
+
 ## 2026-12-05 — Fixes round 24: cstheme glyphs through the theme face + the theme line gap — p1 and p24 FIXED
 
 Report: `fixes-round24.md`. **Two root causes, both measured, both in the 8

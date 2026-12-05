@@ -48,6 +48,12 @@ struct SegmentInput<'a> {
     /// The run's own `w:cstheme` theme face, when the run carries one: its complex
     /// segments draw in it, not the named complex-script font (Round 24).
     theme_glyph_face: Option<FaceRef>,
+    /// The theme's major font for the script of the run's text (Round 11's
+    /// `fallback_line_face`): when the run's complex-script font lacks the script,
+    /// Word draws the substitute in this face, not in the generic fallback face.
+    /// A footnote in Calibri (no Arabic) draws its Arabic in Times New Roman in
+    /// Word, while the generic fallback is Simplified Arabic (Round 25).
+    fallback_glyph_face: Option<FaceRef>,
     sym: Option<SymbolRun<'a>>,
     levels: &'a [u8],
     lbase: usize,
@@ -72,6 +78,30 @@ fn cluster_face(cluster: &str, current: FaceRef, run_face: Option<FaceRef>, prim
     }
     let chars: Vec<char> = cluster.chars().filter(|c| draws_something(*c)).collect();
     wordcraft_fonts::FontDb::global().fallback_for_run(&chars, primary.id(), bold, italic).map(|f| FaceRef::of(&f))
+}
+
+/// Whether a non-complex-script character of a complex segment draws in the run's Latin
+/// (ascii) font, by its bidi class (UAX #9): Latin letters (class L) and European numbers
+/// (EN) do; a common separator (`.`, `,`, `:`) does only between two European numbers, per
+/// rule W4 — it is part of the number there. Arabic numbers (AN) do NOT move: they are
+/// Arabic script, so Word draws them in the complex-script font, as the Round 14 arm did
+/// (they do not occur in this thesis, so this is the script-faithful rule, not a measured
+/// case). Every other neutral — the European terminators (`%`, `$`), the European
+/// separators (`+`, `-`) and the other neutrals (parentheses, quotes) — draws in the
+/// complex-script font, not the Latin font: Word draws the `%` of a `0.0%` cell and the
+/// parentheses of a `(0.229)` cell in Arial, the table run's cs font, while its digits
+/// and the `.` between them draw in Simplified Arabic, the run's ascii font (Round 25: the
+/// Round 14 Latin arm was over-broad — it moved every non-complex character, punctuation
+/// included, to the Latin face).
+fn latin_face_char(dc: char, prev: Option<char>, next: Option<char>) -> bool {
+    use unicode_bidi::BidiClass::{CS, EN, L};
+    let class = |c: char| unicode_bidi::bidi_class(c);
+    match class(dc) {
+        L => !wordcraft_doc::bidi::is_complex_script(dc),
+        EN => true,
+        CS => matches!(prev, Some(p) if class(p) == EN) && matches!(next, Some(n) if class(n) == EN),
+        _ => false,
+    }
 }
 
 /// The face a segment's line height is measured from. A complex segment whose text has no
@@ -157,6 +187,7 @@ impl<'a> Builder<'a> {
             run_face,
             ea_face,
             theme_glyph_face,
+            fallback_glyph_face,
             sym,
             levels,
             lbase,
@@ -261,6 +292,9 @@ impl<'a> Builder<'a> {
                 // in Simplified Arabic, the run's ascii font.) Whitespace keeps the complex
                 // face: its advance is a layout quantity the justification absorbs, and
                 // changing it would re-break every justified line.
+                // Only Latin letters, numbers and number-internal separators move: the other
+                // neutrals (%, parentheses, `-`) stay in the cs font (Round 25, see
+                // `latin_face_char`).
                 // The move happens only when the cs font's FAMILY differs from the Latin
                 // font's: a run whose ascii and cs fonts are the same family (e.g. both
                 // "Simplified Arabic", the ascii one Regular and the cs one Bold) is a
@@ -271,7 +305,7 @@ impl<'a> Builder<'a> {
                 // while Word draws it Bold.) A different weight of the same family is
                 // not a different face for this purpose.
                 _ if complex
-                    && !wordcraft_doc::bidi::is_complex_script(dc)
+                    && latin_face_char(dc, text[..i].chars().next_back(), text[i..].chars().nth(1))
                     && draws_something(dc)
                     && primary_cs.is_some_and(|f| !f.family.eq_ignore_ascii_case(&latin.family))
                     && latin.covers(dc) =>
@@ -281,6 +315,20 @@ impl<'a> Builder<'a> {
                 _ if primary.covers(dc) || c.is_whitespace() || c.is_control() || c == SOFT_HYPHEN => None,
                 (None, Some(SegKey { face: Some(face), .. })) if face.covers(dc) => Some(face),
                 _ if !complex && ea_face.is_some() && crate::kinsoku::is_east_asian(c) => ea_face,
+                // A complex-script character the run's complex-script font lacks draws in
+                // the theme's major font for the script, not in the generic fallback face:
+                // a footnote in Calibri (no Arabic) draws its Arabic in Times New Roman in
+                // Word, while the generic fallback is Simplified Arabic. The line height
+                // already comes from this face (Round 11, `fallback_line_face`); only the
+                // drawing face was wrong. ASCII punctuation and digits of the same run stay
+                // in the cs font (Word: '.' '(' ')' and digits in Calibri), so the arm
+                // fires for complex-script characters only, and only when the theme face
+                // covers the character — otherwise the generic fallback below still runs.
+                // (Round 25: p19/p21/p22 — 2913 Arabic footnote characters in Times New
+                // Roman 9.96 pt in Word's PDF, Simplified Arabic 10.0 pt in WordCraft's.)
+                _ if complex && wordcraft_doc::bidi::is_complex_script(dc) && fallback_glyph_face.is_some_and(|f| f.covers(dc)) => {
+                    fallback_glyph_face
+                }
                 _ => wordcraft_fonts::FontDb::global().fallback_styled(dc, primary.id(), bold, italic).map(|f| FaceRef::of(&f)),
             };
             // A mark is set like the character it belongs to, as for `complex`: in small capitals at
@@ -581,6 +629,7 @@ impl<'a> Builder<'a> {
             run_face,
             ea_face,
             theme_glyph_face: theme_line_face,
+            fallback_glyph_face: fallback_line_face,
             sym,
             levels,
             lbase,

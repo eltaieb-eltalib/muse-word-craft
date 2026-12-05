@@ -948,6 +948,7 @@ fn finish_table_rows(ctx: &mut Ctx, input: TableRows<'_>) -> TableLayout {
         })
         .collect();
     // Second pass: place cells with their row height, fills and borders.
+    let nrows = rows.len();
     let mut out = Vec::with_capacity(rows.len());
     for (ri, cells) in rows.into_iter().enumerate() {
         if only.is_some_and(|(row, _)| row != ri) {
@@ -1077,7 +1078,14 @@ fn finish_table_rows(ctx: &mut Ctx, input: TableRows<'_>) -> TableLayout {
             }
             let last_of_merge = c.vmerge == VMerge::None || !cont.get(ri + 1).is_some_and(|v| v.contains(&c.g));
             if last_of_merge && let Some(e) = b.bottom.filter(Border::is_visible) {
-                let y = y1 + half(Some(e));
+                // Word draws the table's bottom border with its bottom edge on the
+                // table's bottom edge (round 25, p91: Word's bottom rect is [237.62,
+                // 238.10] for a table ending at 238.10, while WordCraft's centred
+                // stroke sat half a width below it, +0.5 pt). Inside borders stay
+                // coincident with the next row's top rule (round 14), so only the
+                // table's last row moves its bottom rule up by half a width: its ink
+                // then spans [bottom - width, bottom].
+                let y = if ri + 1 == nrows { y1 - half(Some(e)) } else { y1 + half(Some(e)) };
                 items.push(Placed::Rule { x0: hx0, y0: y, x1: hx1, y1: y, border: e });
             }
             if let Some(e) = b.left.filter(Border::is_visible) {

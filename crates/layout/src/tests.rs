@@ -4055,6 +4055,52 @@ fn table_horizontal_borders_start_on_the_row_edge() {
     assert!((rule_y - top - 1.5).abs() < 0.01, "top border rule at {rule_y}, first row top at {top}");
 }
 
+/// A table's bottom border sits with its bottom edge on the table's bottom
+/// edge, as Word draws it — Word's bottom rect is [237.62, 238.10] for a
+/// table ending at 238.10 (round 25, p91), while WordCraft drew the rule
+/// half a width below the edge, +0.5 pt. Inside borders are unchanged: the
+/// row above's bottom rule still coincides with the row below's top rule
+/// (round 14), so only the last row's bottom rule moves up.
+#[test]
+fn table_bottom_border_ends_on_the_table_bottom_edge() {
+    crate::test_fonts();
+    let mut d = Document::from_text("before\nafter");
+    let mut t = Table::new(2, 2, 468.0);
+    let thick = Some(Border::single(3.0));
+    for r in &mut t.rows {
+        for c in &mut r.cells {
+            c.props.borders = Some(Borders { top: thick, left: thick, bottom: thick, right: thick, ..Borders::default() });
+        }
+    }
+    d.insert_block(StoryRef::Body, &Path::top(1), wordcraft_doc::Block::Table(t)).unwrap();
+    let l = lay(&d);
+    // Each row's top and bottom edges, from its cells.
+    let row_edge = |row: usize, bottom: bool| {
+        l.pages[0]
+            .items
+            .iter()
+            .filter_map(|i| {
+                if let Placed::Cell { rect, row: r, .. } = i { (*r == row).then_some(if bottom { rect.bottom() } else { rect.y }) } else { None }
+            })
+            .fold(if bottom { f32::MIN } else { f32::MAX }, |a, b| if bottom { a.max(b) } else { a.min(b) })
+    };
+    let table_bottom = row_edge(1, true);
+    let second_top = row_edge(1, false);
+    // The horizontal rules, deduplicated: top, inside, bottom.
+    let mut ys: Vec<f32> =
+        l.pages[0].items.iter().filter_map(|i| if let Placed::Rule { y0, y1, .. } = i { (*y0 == *y1).then_some(*y0) } else { None }).collect();
+    ys.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    ys.dedup_by(|a, b| (*a - *b).abs() < 0.01);
+    assert_eq!(ys.len(), 3, "top, inside and bottom rules: {ys:?}");
+    // A 3 pt border's centre line sits 1.5 pt above the bottom edge (its ink
+    // spans [bottom - 3, bottom]); centred below the edge it would sit 1.5
+    // pt below it instead.
+    assert!((table_bottom - ys[2] - 1.5).abs() < 0.01, "bottom border rule at {}, table bottom at {table_bottom}", ys[2]);
+    // The inside rule is untouched: it still sits half a width below the
+    // shared edge, coincident with the second row's top rule.
+    assert!((ys[1] - second_top - 1.5).abs() < 0.01, "inside border rule at {}, second row top at {second_top}", ys[1]);
+}
+
 /// A shaded cell's fill starts below its top border, not on the row's edge
 /// (round 15): in Word's PDF the header shading starts at rowTop + border
 /// width (p7: border [105.02, 105.50], shading from 105.51; p91: border
@@ -14661,6 +14707,102 @@ fn latin_text_in_a_right_to_left_run_draws_in_the_latin_font() {
         let face = para.styles[c.style as usize].face;
         assert_eq!(face, latin, "Latin digits in an RTL run draw in the Latin font, not the cs font");
     }
+}
+
+/// Punctuation in a right-to-left run stays in the complex-script font, while the digits and
+/// the `.` between them draw in the run's Latin font: Word draws the `%` of a `0.0%` cell and
+/// the parentheses of a `(0.229)` cell in Arial, the table run's cs font, while its digits
+/// draw in Simplified Arabic, the run's ascii font. The Round 14 Latin arm moved every
+/// non-complex character to the Latin face, punctuation included. (Round 25, p87/p91.)
+#[test]
+fn punctuation_in_a_right_to_left_run_stays_in_the_complex_font() {
+    crate::test_fonts();
+    // Simplified Arabic, installed on the system (round 1); skip if absent — the layout test
+    // database holds only the bundled fonts, so the face is added here explicitly.
+    let Ok(data) = std::fs::read("/usr/share/fonts/truetype/simplified-arabic/simpo.ttf") else {
+        eprintln!("skipped: Simplified Arabic not installed");
+        return;
+    };
+    wordcraft_fonts::FontDb::global().add_font(data);
+    use wordcraft_doc::props::CharProps;
+    // The percentage run of the thesis's results table: the Latin font with no w:cs, plus
+    // w:rtl, and a distinguishable complex-script font (Inter).
+    let pvalue =
+        CharProps { size: Some(11.0), font: Some("Simplified Arabic".into()), font_cs: Some("Inter".into()), rtl: Some(true), ..Default::default() };
+    let text = "0.0%";
+    let mut d = Document::new();
+    d.body = vec![wordcraft_doc::para_block(wordcraft_doc::Paragraph::with_text(text, pvalue))];
+    let l = lay(&d);
+    let Some(Placed::Lines { para, .. }) = l.pages[0].items.iter().find(|i| matches!(i, Placed::Lines { .. })) else { panic!("no text") };
+    let latin = wordcraft_fonts::word::resolve("Simplified Arabic", false, false).face;
+    let complex = wordcraft_fonts::word::resolve("Inter", false, false).face;
+    assert_ne!(latin, complex, "the test's two fonts must be distinguishable");
+    assert!(!para.clusters.is_empty(), "the percentage text lays out");
+    for c in para.clusters.iter() {
+        let face = para.styles[c.style as usize].face;
+        let s = &text[c.start..c.end];
+        if s.contains('%') {
+            assert_eq!(face, complex, "% in an RTL run draws in the cs font, not the Latin font");
+        } else {
+            assert_eq!(face, latin, "digits and the . between them in an RTL run draw in the Latin font");
+        }
+    }
+}
+
+/// Arabic in a run whose complex-script font lacks it draws in the theme's major font for the
+/// script, not in the generic fallback face: a footnote in Calibri (no Arabic) draws its
+/// Arabic in Times New Roman in Word, while WordCraft drew it in Simplified Arabic, the first
+/// face of the generic fallback order. The line height already comes from the theme font
+/// (Round 11); only the drawing face was wrong. (Round 25, p19/p21/p22.)
+///
+/// The theme face here is Noto Naskh Arabic, not Times New Roman: adding Times New Roman (or
+/// Carlito, Calibri's twin) to the shared test font database breaks the combining-marks
+/// tests — Times New Roman covers both U+01F9 and U+0336, so their "no face has both" premise
+/// stops holding — and `add_font` does not bump the font database generation, so a face
+/// another test resolved earlier stays cached as its substitute. Noto Naskh Arabic covers
+/// Arabic but neither U+01F9 nor U+0336, so it is invisible to those tests.
+#[test]
+fn arabic_in_a_run_whose_complex_font_lacks_it_draws_in_the_themes_major_font() {
+    crate::test_fonts();
+    // Noto Naskh Arabic (the theme face) and Simplified Arabic (the generic fallback face),
+    // installed on the system; skip if absent — the layout test database holds only the
+    // bundled fonts, so the faces are added here explicitly.
+    let Ok(naskh) = std::fs::read("/usr/share/fonts/truetype/noto/NotoNaskhArabic-Regular.ttf") else {
+        eprintln!("skipped: Noto Naskh Arabic not installed");
+        return;
+    };
+    let Ok(sa) = std::fs::read("/usr/share/fonts/truetype/simplified-arabic/simpo.ttf") else {
+        eprintln!("skipped: Simplified Arabic not installed");
+        return;
+    };
+    wordcraft_fonts::FontDb::global().add_font(naskh);
+    wordcraft_fonts::FontDb::global().add_font(sa);
+    let themed = |theme: bool| {
+        let mut d = Document::from_text("التواصل");
+        if theme {
+            d.passthrough.insert(
+                wordcraft_doc::theme::THEME_FONTS_KEY.into(),
+                std::sync::Arc::new("major\tscript\tArab\tNoto Naskh Arabic\n".as_bytes().to_vec()),
+            );
+        }
+        let p = d.para_mut(StoryRef::Body, &Path::top(0)).unwrap();
+        // Inter, a bundled font with no Arabic: the run's complex-script font lacks the
+        // script, exactly like Calibri in the thesis's footnotes.
+        p.runs[0].props.font = Some("Inter".into());
+        p.runs[0].props.font_cs = Some("Inter".into());
+        p.runs[0].props.cs = Some(true);
+        let l = lay(&d);
+        let Some(Placed::Lines { para, .. }) = l.pages[0].items.iter().find(|i| matches!(i, Placed::Lines { .. })) else { panic!("no text") };
+        assert!(!para.clusters.is_empty(), "the Arabic text lays out");
+        para.clusters.iter().map(|c| para.styles[c.style as usize].face).collect::<Vec<_>>()
+    };
+    let theme_face = wordcraft_fonts::word::resolve("Noto Naskh Arabic", false, false).face;
+    let fallback_face = wordcraft_fonts::word::resolve("Simplified Arabic", false, false).face;
+    assert_ne!(theme_face, fallback_face, "the test's two fonts must be distinguishable");
+    let faces = themed(true);
+    assert!(faces.iter().all(|f| *f == theme_face), "Arabic in an Inter run draws in the theme font, got {faces:?}");
+    let faces = themed(false);
+    assert!(faces.iter().all(|f| *f == fallback_face), "without a theme the Arabic keeps the generic fallback face, got {faces:?}");
 }
 
 /// Justified Arabic lines stretch their spaces, never their words: Word
