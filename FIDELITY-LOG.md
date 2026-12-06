@@ -5,6 +5,34 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 33: probe33 cell-DROP discriminator; cell threshold 0.05 → 0.044 SHIPPED (r61); B-chain chain and body gate REVERTED
+
+Report: `fixes-round33.md`. **One engine fix, shipped (engine r61). r61 vs r57: mean SSIM
+0.9821 → 0.9821; median 0.9804; min 0.9626 (p91); 100 pp; 0 pages improved >0.002,
+0 pages regressed >0.002.** The cell-DROP threshold goes 0.05 → 0.044: probe33 (Word
+2013, 4 pp) proves item cells FLOOR at vmod 0.047 in every variant — first/second/
+third rows, vAlign center/top, 3-line/2-line item paras (10 cells, 0 drops) — and a
+line-by-line re-examination dissolves round 32's counterevidence (physical p16–p18
+have no tables; their r56 moves are UPPER-rule artifacts, and the p86–p89 third
+lines are chain residuals, also UPPER-moved; the threshold change itself regressed
+no cell first line). Baselines: Table 7 row-1 cells move −0.07 → +0.05 (now flooring
+like Word; the Table 7 row-1 cell lands on Word's 155.90 exactly); third lines go
++0.05 → +0.17 (the correct floor unmasks the chain residual). **Two builds tested
+and REVERTED:** r59, the per-line absolute-floor chain (`per_line_shifts` through
+`Placed::Lines`) — probe32 B-chain 30/30 exact, but thesis 18 improved / 8 regressed
+(p26, p43, p59, p66, p71, p72, p77, p78): the floor model needs sub-0.06 anchor
+accuracy and thesis chunk anchors are off by up to 0.15–0.21 pt (p73 para 2 starts
+at −0.21); r60, the body DROP gate 0.06 → 0.05 — 0 improved / 2 regressed (p46,
+p81), blocks 235/238 unfixed (their +0.12 is an anchor error, not a gate error; the
+(0.05, 0.06) band is mixed in Word). Reverted builds kept as evidence in
+`fixes-round33/r59-reverted/` and `fixes-round33/r60-reverted/`. Layout suite 933
+passed / 3 pre-existing hyphenation failures / 2 ignored. Host incident: the Win7
+VM was OOM-killed during the r61 release build (build ran while the VM was up);
+probe PDF already received, disk verified intact (snapshot `office-spss-ready`
+present, `qemu-img check` clean except 2 leaked clusters). Next: anchor-accuracy
+investigation before re-attempting the per-line chain; a number-column cell probe at
+vmod 0.047; an engine-side per-line metrics dump for p91 para 698.
+
 ## 2026-12-05 — Round 32: centered-caption gate for the DROP rule (r57); cell threshold and UPPER rule REVERTED
 
 Report: `fixes-round32.md`. **One engine fix, shipped (engine r57). r57 vs r55: mean SSIM

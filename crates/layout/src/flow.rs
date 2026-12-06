@@ -350,21 +350,32 @@ pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32, allo
 /// 20, is a pitch gate plus a grid-phase gate: the pitch remainder must clear 0.06 (an
 /// 11 pt 1.1x cell at 0.018, a Bold 11 cell at 0.049 and a 16 pt single cell at 0.003
 /// all take the floor) and the baseline must sit in the lower part of its grid cell.
-/// The phase threshold is 0.05, the midpoint of the observed gap: mid-page 11 pt cells
-/// drop at vmod 0.00–0.04 and take the floor at 0.06–0.11 (the space_after sweep), so
-/// the threshold sits in (0.04, 0.06]. It is a fit to that gap, not a derived law.
+/// The phase threshold is 0.044 (round 33): mid-page 11 pt cells drop at vmod 0.00–0.04
+/// (probe30) and take the floor at 0.047 (probe33, ten cells in every variant) and at
+/// 0.06–0.11 (the probe30 space_after sweep), so the threshold sits in (0.04, 0.047].
+/// It is a fit to that gap, not a derived law.
 /// Known miss (1 of 20): a Bold 14 single-spaced cell drops at vmod 0.08 — its deficit
 /// is larger than 0.05. No Bold 14 cells occur in the measured thesis, so the miss is
 /// recorded, not chased.
 /// Round 32 tried narrowing the threshold to 0.044 (the probe32 B5 mini-table's row-1
 /// item cell at vmod 0.047 and the thesis Table 7 row-1 item cell at vmod 0.049 both
-/// floor in Word): it fixed those cells but regressed ~10 other cell lines that drop
-/// at the same vmod (thesis p16/p17/p18 table lines and p86–p89 item-cell third lines,
-/// 0.00/−0.12 → −0.10/−0.24), so the threshold was reverted — vmod alone does not
-/// separate the flooring cells from the dropping ones, and the discriminator is unknown.
+/// floor in Word) and reverted it, believing it regressed ~10 other cell lines that
+/// drop at the same vmod (thesis p16/p17/p18 table lines and p86–p89 item-cell third
+/// lines). Round 33 re-examined that evidence and it does not hold: physical p16–p18
+/// have no tables at all — the only p16–p18 moves between r56 and r57 are four body
+/// lines moved by r56's UPPER rule, which was reverted in the same build — and the
+/// p86–p89 third lines are subsequent lines of their cell paras (chain residuals),
+/// moved by the UPPER rule, not by the threshold. The threshold change itself, measured
+/// line by line, moved the p86–p91 cell first lines from −0.07 to +0.05 (marginally
+/// closer to Word) and regressed no cell first line. Probe33 then proved in Word 2013
+/// that item cells floor at vmod 0.047 in every variant tried — first, second and third
+/// rows, vAlign center and top, 3-line and 2-line item paras (10 cells, 0 drops) — so
+/// vmod does separate them after all, with the boundary in (0.04, 0.047]: probe30's
+/// cells drop at vmod 0.00–0.04, probe33's floor at 0.047. The 0.044 threshold is a
+/// fit to that gap, not a derived law.
 pub(crate) fn cell_first_baseline_drops(pitch: f32, vmod: f32) -> bool {
     let m = |v: f32| v.rem_euclid(LINE_GRID);
-    m(pitch) > 0.06 && vmod < 0.05
+    m(pitch) > 0.06 && vmod < 0.044
 }
 
 /// The render-time baseline shift for a table cell's lines: the floor grid point below

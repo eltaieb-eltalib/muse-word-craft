@@ -15046,6 +15046,12 @@ fn cell_first_baseline_snaps_to_the_grid() {
     // ... and when the pitch remainder is small: probe30b C1, an 11 pt 1.1x cell
     // (pitch 20.06, remainder 0.018), WC 85.48 -> Word 85.46, the floor.
     assert!(!cell_first_baseline_drops(20.06, 0.02), "the pitch remainder is too small to drop");
+    // Round 33 tightens the phase gate to 0.044: probe30's cells drop at vmod 0.00–0.04
+    // but probe33's item cells floor at vmod 0.047 in every variant (first/second/third
+    // rows, vAlign center/top, 3-line/2-line paras — 10 cells, 0 drops in Word 2013),
+    // so 0.04 must still drop and 0.047 must floor.
+    assert!(cell_first_baseline_drops(20.970, 0.04), "vmod 0.04 must still drop (probe30)");
+    assert!(!cell_first_baseline_drops(20.970, 0.047), "vmod 0.047 must floor (probe33)");
     // The shifted baseline sits on the grid, one step below the floor when it drops.
     let shift = cell_baseline_shift(85.48, 18.23);
     assert!((85.48 + shift - 85.34).abs() < 0.01, "B1 should snap to 85.34, got {}", 85.48 + shift);
