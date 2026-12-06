@@ -5,6 +5,49 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 44: per-line rule fitted cleanly (v3.1, 1061/1088) — measurement-only, NO engine change
+
+Report: `fixes-round44.md`. **No engine code changed: v3.1 does not meet
+the ship gate (it regresses 2 lines vs r61), so per the round rule this
+was measurement-only; r61 numbers stand (mean SSIM 0.9821 at 150 dpi,
+0.9829 at 300 dpi, min 0.9626 p91, 100 pp).** The round replaced Round
+43's fitted tree with clean per-cell rules, each 0-error on its cell with
+real threshold gaps and held-out stability (odd 404/407, even 402/406):
+**39.785 dec=−1 la-split** — (la==0 & dvp<0.058) | (la>0 & vp<0.095),
+158/158 (dvp gap (0.0516, 0.0652), vp gap (0.0928, 0.0975)); **39.785
+dec=0 parity-split** — (k even & vp<0.0676) | (k odd & la≥1 & dvp<−0.04
+& vp<0.095), 68/68 (even-k vp gap (0.0589, 0.0763)); **20.97** tab
+vp<0.13, dec=−1 non-tab vp<0.061, dec=0 non-tab vp<0.072 (0 errors on
+non-first lines). The **blk110/blk117 contradiction is RESOLVED** — the
+separator is drift from the chunk start (dvp), not absolute vp. The
+**vmod_phi threshold 0.0932 is NOT a real boundary globally** (drops
+and floors interleave at identical vp; no gap) — it is real only within
+cells. The **per-line R1-analog does NOT transfer** (non-first TP=3/33,
+FP=8) and is removed; ceilings come from **G5** (pitch_mod≤0.0421 &
+vp>0.095, TP=19 FP=0, gap (0.0939, 0.0966)) and the **late-ceiling
+rule** (k≥12 & k even & vp>0.17 & la=0, TP=10 FP=0, fitted not proven).
+**Rule v3.1: 806/813 non-first (99.14%), projected 1061/1088 (97.5%)**
+with r41b first lines (255/275). **blk83 k3 (−2) is a PHANTOM LINE** —
+tm_match.py off-by-one (n = l1−l0+1, should be l1−l0); WC has 3 lines
+for blk83 p18, Word 4; it is the only phantom in the document, and the
+decision table is really 1088 lines, not 1089 (real phenomenon: Word
+fits 4 lines of blk83 on p18 vs WC 3 — a 0.12 pt page-break threshold
+effect). blk39 k1 (+2) is real sequential-ceiling (Word step
+pitch+0.117, off exactly +0.2400) and blk76 k2 (−2) real
+sequential-floor (d=−0.1777); the per-line "ceiling → +1" mapping
+cannot express them — only a sequential step model can. **7 errors
+remain:** 4 missed ceilings (blk5 k2, blk174 k1, blk192 k1, blk279 k1 —
+inseparable on layout features; blk192 k1 vs k2 share bold/dec/n_prev/
+la/pitch/size), 2 sequential ±2, 1 sequential drop (blk76 k1).
+**Ship gate failed: v3.1 regresses 2 lines vs r61** (blk174 k1 p71,
+blk192 k1 p78 — bold ceilings where per-chunk dec=+1 was accidentally
+right) while fixing 292. The la-vs-is_cont gate is empirically
+indistinguishable on this document (0 disagreements); a second document
+is needed to separate them. Next: a step-quantization model (Word's
+steps quantized to pitch + m·0.12, n cumulative) for the ceilings and
+the ±2s; tm_match.py off-by-one fix owed; six +2 headings still
+unexplained; save round-trip (Phase 15) still unproven.
+
 ## 2026-12-06 — Round 43: new-feature discriminator research (blk191 / blk272) + the per-line decision model — measurement-only, NO engine change
 
 Report: `fixes-round43.md`. **No engine code changed: no CLEAN (0-error +
