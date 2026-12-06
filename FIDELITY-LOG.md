@@ -5,6 +5,35 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 42: 300-dpi SSIM arbiter test + exact-input discriminator search (blk191 / blk272) + the six dec=+2 headings — measurement-only, NO engine change
+
+Report: `fixes-round42.md`. **No engine code changed: steps 2–3 found no
+clean (0-error + mechanism) discriminator, so per the round rule this was
+measurement-only; r61 numbers stand (mean SSIM 0.9821 at 150 dpi, 0.9829 at
+300 dpi, min 0.9626 p91 / 0.9643 p87, 100 pp).** 300-dpi SSIM (same Phase-11
+method, `pdftoppm -gray -r 300`, 400 PNGs, 350 s for 3 renders): r41b's
+mean gain holds in direction but shrinks (+0.0007 → +0.0004); **p78 still
+regresses >0.002 at 300 dpi (−0.0033, was −0.0051) but p95's regression
+evaporates (−0.0023 → −0.0008) — a 150-dpi rasterization artifact.** The
+Round-41 revert verdict is CONFIRMED in outcome under either arbiter, but
+the diagnosis changes: only p78/blk191 is a genuine regression. r63 at 300
+dpi: 4 regressing pages → 1 (p12, −0.0045). Proposed arbiter rule recorded
+for a parent judgment call (Tm-exact + 300-dpi SSIM, 150-dpi as guard) —
+NOT adopted. Exact-input search (anchor41b.log f32 values + features39):
+**top_mod is near-degenerate** — v−asc lands within ~2e-6 of a grid
+multiple for 11 chunks, so 3-decimal data corrupts top_mod by a full 0.12
+for 15 chunks; G4 re-verified clean at exact inputs (0 TPs lost, blk107
+safe on desc_mod). **blk191 inseparable**: inside the TP range on all 30
+exact features; only 46 pair / 2940 triple conjunctions, all mechanism-free
+(several use unobservable prev_dec). **blk272 inseparable**: zero 0-error
+pair gates over Group-B's 32 firers (27 after removing 5 centered
+allow_drop=False); on the G1-edge subset (n=8) only a 0.00056 pt vmod margin
+or a mechanism-free prev_vmod split. **The six +2 headings do not separate
+from the 64 ceilings / 146 floors on any exact feature, and their pPr XML
+is literally identical to their +1 siblings' — the +0.24 offset is NOT a
+spacing difference.** Host-side only, VM stayed down, fonts verified
+present, reference md5s unchanged.
+
 ## 2026-12-06 — Round 41: narrower gates for the 4 pages Round 40 regressed (p12, p92, p95, p78) — implemented, measured exactly as predicted on first baselines (255/275), then REVERTED — 2 pages regress in SSIM >0.002
 
 Report: `fixes-round41.md`. **Package implemented (Round-40 re-application
