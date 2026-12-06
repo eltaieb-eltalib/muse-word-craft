@@ -15171,6 +15171,79 @@ fn first_run_bold_reads_the_docx_first_run() {
     assert!(!first_run_bold(&wordcraft_doc::Paragraph::new()));
 }
 
+/// R1's size input (round 41 (g)): `first_run_size` reads the same first run
+/// `first_run_bold` reads — its direct `w:sz` in points, with no style
+/// fallback. Runs with no text are skipped the same way; a run with no
+/// direct size reads `None`.
+#[test]
+fn first_run_size_reads_the_docx_first_run() {
+    use crate::flow::first_run_size;
+    use wordcraft_doc::props::CharProps;
+    fn para(text: &str, props: Vec<(usize, CharProps)>) -> wordcraft_doc::Paragraph {
+        let mut p = wordcraft_doc::Paragraph::new();
+        p.text = text.to_string();
+        p.runs = props.into_iter().map(|(len, props)| wordcraft_doc::Run { len, props }).collect();
+        p
+    }
+    let sz16 = CharProps { size: Some(16.0), ..Default::default() };
+    let sz18 = CharProps { size: Some(18.0), ..Default::default() };
+    let sz20 = CharProps { size: Some(20.0), ..Default::default() };
+    let plain = CharProps::default();
+    assert_eq!(first_run_size(&para("x", vec![(1, sz16.clone())])), Some(16.0));
+    assert_eq!(first_run_size(&para("x", vec![(1, sz18)])), Some(18.0));
+    assert_eq!(first_run_size(&para("x", vec![(1, sz20)])), Some(20.0));
+    // No direct size: None, not a style-resolved value.
+    assert_eq!(first_run_size(&para("x", vec![(1, plain.clone())])), None);
+    // An empty run and a tab-only run are skipped; the next text run decides.
+    assert_eq!(first_run_size(&para("\tx", vec![(0, sz16.clone()), (1, sz16.clone()), (1, plain.clone())])), None);
+    assert_eq!(first_run_size(&para("\tx", vec![(0, sz16.clone()), (1, plain.clone()), (1, sz16)])), Some(16.0));
+    // No runs: None.
+    assert_eq!(first_run_size(&wordcraft_doc::Paragraph::new()), None);
+}
+
+/// R1 size cap (round 41 (g)): a bold 16 pt line ceilings, but the same line
+/// at 18 pt or 20 pt floors — the thesis R1 false positives at 20 pt (p1
+/// blk1) and 18 pt (p90 blk247) floor in Word while all 55 true ceilings sit
+/// at 16 pt or below. Unknown size (no direct `w:sz`) ceilings as before.
+#[test]
+fn r1_ceiling_is_capped_by_first_run_size() {
+    use crate::flow::{ShiftInputs, chunk_baseline_shift};
+    // Phase 0.05 (v = 300.0): floor 299.93, vmod 0.07 — bold 16 pt ceilings
+    // to 300.05.
+    let shift = chunk_baseline_shift(
+        300.0,
+        39.902,
+        18.875,
+        7.727,
+        true,
+        ShiftInputs { bold_first: true, lines_above: 5, first_size_pt: Some(16.0), ..Default::default() },
+    );
+    assert!((300.0 + shift - 300.05).abs() < 0.01, "bold 16 pt should ceiling to 300.05, got {}", 300.0 + shift);
+    // The same line at 18 pt floors to 299.93.
+    let shift = chunk_baseline_shift(
+        300.0,
+        39.902,
+        18.875,
+        7.727,
+        true,
+        ShiftInputs { bold_first: true, lines_above: 5, first_size_pt: Some(18.0), ..Default::default() },
+    );
+    assert!((300.0 + shift - 299.93).abs() < 0.01, "bold 18 pt should floor to 299.93, got {}", 300.0 + shift);
+    // And at 20 pt.
+    let shift = chunk_baseline_shift(
+        300.0,
+        39.902,
+        18.875,
+        7.727,
+        true,
+        ShiftInputs { bold_first: true, lines_above: 5, first_size_pt: Some(20.0), ..Default::default() },
+    );
+    assert!((300.0 + shift - 299.93).abs() < 0.01, "bold 20 pt should floor to 299.93, got {}", 300.0 + shift);
+    // Unknown size ceilings as before.
+    let shift = chunk_baseline_shift(300.0, 39.902, 18.875, 7.727, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
+    assert!((300.0 + shift - 300.05).abs() < 0.01, "bold with unknown size should ceiling to 300.05, got {}", 300.0 + shift);
+}
+
 /// DROP φ-gate (round 40 (c), rounds 38–39), refined round 41 (e): pitch
 /// 39.785 (SA16 1.5× regular) drops only at phase ≤ 0.05 — unless its
 /// remainder is tiny. A 39.785 line in the drop zone (pitch remainder 0.065,

@@ -331,6 +331,23 @@ pub(crate) fn grid_phase(v: f32) -> f64 {
     ((0.02 + jump) * 100.0).round() / 100.0
 }
 
+/// The paragraph's first run holding text (round 40 (d)): runs with no `w:t`
+/// (empty, or only a tab, break or object marker) are skipped; a run of only
+/// spaces counts — it is a `w:t` run. Both `first_run_bold` and
+/// `first_run_size` read this same run.
+fn first_text_run(p: &Paragraph) -> Option<&wordcraft_doc::Run> {
+    let mut off = 0usize;
+    for r in &p.runs {
+        let text = p.text.get(off..off.saturating_add(r.len)).unwrap_or("");
+        off = off.saturating_add(r.len);
+        if text.is_empty() || text.chars().all(|c| matches!(c, '\t' | '\n' | '\u{000C}' | '\u{000E}' | '\u{FFFC}' | '\u{00AD}' | '\u{2011}')) {
+            continue;
+        }
+        return Some(r);
+    }
+    None
+}
+
 /// Whether the paragraph's first run with text is bold, read from the document
 /// runs exactly as the measured R1 rule reads it from the docx: the first run
 /// with a non-empty `w:t`, its `w:b` if present else its `w:bCs` (`w:b` present
@@ -339,16 +356,16 @@ pub(crate) fn grid_phase(v: f32) -> f64 {
 /// run. This is the R1 input, not the first laid-out cluster's script-resolved
 /// bold (see the emit site).
 pub(crate) fn first_run_bold(p: &Paragraph) -> bool {
-    let mut off = 0usize;
-    for r in &p.runs {
-        let text = p.text.get(off..off.saturating_add(r.len)).unwrap_or("");
-        off = off.saturating_add(r.len);
-        if text.is_empty() || text.chars().all(|c| matches!(c, '\t' | '\n' | '\u{000C}' | '\u{000E}' | '\u{FFFC}' | '\u{00AD}' | '\u{2011}')) {
-            continue;
-        }
-        return r.props.bold.or(r.props.bold_cs).unwrap_or(false);
-    }
-    false
+    first_text_run(p).and_then(|r| r.props.bold.or(r.props.bold_cs)).unwrap_or(false)
+}
+
+/// The paragraph's first run with text's direct size in points, if it carries
+/// one (round 41 (g)): the same first run `first_run_bold` reads, its `w:sz`
+/// with no style fallback — the measured rule reads only the direct `w:sz`.
+/// `None` when the run carries no direct size; the R1 size cap treats that
+/// as "unknown, do not exclude".
+pub(crate) fn first_run_size(p: &Paragraph) -> Option<f32> {
+    first_text_run(p).and_then(|r| r.props.size)
 }
 
 /// Context inputs to [`chunk_baseline_shift`] beyond the line itself: what the
@@ -365,6 +382,9 @@ pub(crate) struct ShiftInputs {
     pub lines_above: usize,
     /// Whether a table sits above this chunk on the page (Group-B gate).
     pub table_above: bool,
+    /// The paragraph's first run's size in points, when it carries a direct
+    /// `w:sz` (R1 size cap). `None` leaves the ceiling rule as measured.
+    pub first_size_pt: Option<f32>,
 }
 
 /// The render-time baseline shift that puts a chunk's first baseline on Word's grid: the
@@ -436,6 +456,12 @@ pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32, allo
     let drop = if drop && (pitch - 20.970).abs() < 0.01 && !(inputs.table_above || inputs.lines_above <= 7) { false } else { drop };
     // Round 40 (b): R1 ceiling rule (see the doc comment above).
     let ceil = inputs.bold_first && vmod > 0.0325 && (phase > 0.035 || inputs.lines_above <= 1);
+    // Round 41 (g): R1 size cap — the rule ceilings 16 pt bold body text, not
+    // 18–20 pt headings: the two harmful R1 false positives with a first size
+    // above 16 pt (thesis p1 blk1 at 20 pt, p90 blk247 at 18 pt) floor in Word,
+    // while all 55 true ceilings sit at 16 pt or below, so the cap loses no
+    // true ceiling. Unknown size (no direct `w:sz`) does not exclude.
+    let ceil = ceil && inputs.first_size_pt.is_none_or(|s| s <= 16.0);
     let target = if drop && ceil {
         floor
     } else if drop {
@@ -1089,13 +1115,14 @@ impl<'a> Flow<'a> {
                         let bold_first = first_run_bold(self.p);
                         let lines_above = lines_above_on_page(pb, v);
                         let table_above = table_above_on_page(pb, v);
+                        let first_size_pt = first_run_size(self.p);
                         chunk_baseline_shift(
                             v,
                             first.height,
                             first.text_asc,
                             first.text_desc,
                             allow_drop,
-                            ShiftInputs { bold_first, lines_above, table_above },
+                            ShiftInputs { bold_first, lines_above, table_above, first_size_pt },
                         )
                     }
                     _ => 0.0,
