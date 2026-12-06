@@ -14979,7 +14979,7 @@ fn line_baselines_sit_on_the_0_12pt_grid() {
 /// floor grid point below the first baseline, one step lower when it drops (round 28).
 #[test]
 fn chunk_first_baseline_snaps_to_the_grid() {
-    use crate::flow::{ShiftInputs, chunk_baseline_shift, first_baseline_drops};
+    use crate::flow::{chunk_baseline_shift, first_baseline_drops};
     // A line that drops: pitch remainder 0.07, ascent remainder 0.05, descent 0.07,
     // with its baseline in the lower half of its grid cell.
     let (pitch, asc, desc) = (39.79, 13.01, 5.11);
@@ -14995,7 +14995,7 @@ fn chunk_first_baseline_snaps_to_the_grid() {
     // at most two grid steps.
     for (v, drops) in [(100.0, true), (100.0, false), (84.98, true), (84.98, false)] {
         let (p, a, d) = if drops { (pitch, asc, desc) } else { (39.75, asc, desc) };
-        let shift = chunk_baseline_shift(v, p, a, d, true, ShiftInputs::default());
+        let shift = chunk_baseline_shift(v, p, a, d, true);
         assert!((-0.25..=0.001).contains(&shift), "shift {shift} out of range for v={v}");
         let snapped = v + shift;
         let phase = (snapped - 0.02).rem_euclid(0.12);
@@ -15009,11 +15009,11 @@ fn chunk_first_baseline_snaps_to_the_grid() {
     }
     // p50 (round 29 build C): the baseline sits exactly on the grid (90.86, 757 steps),
     // so the floor is itself and the drop lands on 90.74, Word's value — not 90.62.
-    let shift = chunk_baseline_shift(90.86, pitch, asc, desc, true, ShiftInputs::default());
+    let shift = chunk_baseline_shift(90.86, pitch, asc, desc, true);
     assert!((90.86 + shift - 90.74).abs() < 0.01, "p50 should snap to 90.74, got {}", 90.86 + shift);
     // p47 (round 29 build C): the same metrics, but the baseline sits 0.10 above its
     // floor, so it takes the floor (90.74), not the drop (90.62).
-    let shift = chunk_baseline_shift(90.84, pitch, asc, desc, true, ShiftInputs::default());
+    let shift = chunk_baseline_shift(90.84, pitch, asc, desc, true);
     assert!((90.84 + shift - 90.74).abs() < 0.01, "p47 should snap to 90.74, got {}", 90.84 + shift);
     // p91 (round 31): an 11 pt body line — pitch 20.970, ascent 12.977, descent 5.258
     // (Simplified Arabic 11 pt, reached when a run sets `w:sz` but no `w:szCs`, so the
@@ -15021,16 +15021,14 @@ fn chunk_first_baseline_snaps_to_the_grid() {
     // descent remainder (0.098) sit just outside the round-28 bands, yet Word drops it
     // (WC 251.329, floor 251.30, Word 251.21): the widened bands must drop it, landing
     // on 251.18 — 0.03 above Word, where the floor alone left it 0.09 below.
-    // Round 40 (a): the solved phase at this height is 0.05 (v > 251.00), so the floor
-    // itself is 251.21 — Word's exact value, with no drop (vmod 0.119 ≥ 0.06).
     assert!(first_baseline_drops(20.970, 12.977, 5.258, 0.029), "the 11 pt line should drop");
-    let shift = chunk_baseline_shift(251.329, 20.970, 12.977, 5.258, true, ShiftInputs::default());
-    assert!((251.329 + shift - 251.21).abs() < 0.01, "p91 should snap to 251.21, got {}", 251.329 + shift);
+    let shift = chunk_baseline_shift(251.329, 20.970, 12.977, 5.258, true);
+    assert!((251.329 + shift - 251.18).abs() < 0.01, "p91 should snap to 251.18, got {}", 251.329 + shift);
     // ... but a Bold 16 line must NOT drop: its descent remainder (0.047) sits just
     // below the descent band's lower edge, and Word takes the floor there (thesis p12:
     // WC 90.875, floor 90.86, Word 90.86).
     assert!(!first_baseline_drops(39.902, 18.875, 7.727, 0.015), "the Bold 16 line should take the floor");
-    let shift = chunk_baseline_shift(90.875, 39.902, 18.875, 7.727, true, ShiftInputs::default());
+    let shift = chunk_baseline_shift(90.875, 39.902, 18.875, 7.727, true);
     assert!((90.875 + shift - 90.86).abs() < 0.01, "Bold 16 should snap to 90.86, got {}", 90.875 + shift);
 }
 
@@ -15067,314 +15065,6 @@ fn cell_first_baseline_snaps_to_the_grid() {
     assert!((89.02 + shift - 88.94).abs() < 0.01, "C5 takes the floor under this rule, got {}", 89.02 + shift);
 }
 
-/// The grid phase follows the fixed absolute jump positions (round 40 (a), round 39:
-/// origin 83.5, T = 167.5, sizes +0.03/+0.02/+0.03 at y = 251.00, 418.53, 586.05,
-/// then repeating). The jump positions are pinned in tight intervals — J1 in
-/// (250.70, 251.21], J2 in (418.49, 419.23], J3 in (585.91, 586.30] — so the
-/// phase at a height just below a jump differs from just above it, and a baseline
-/// exactly on a jump position has not yet jumped (strict `>`).
-#[test]
-fn grid_phase_follows_the_fixed_absolute_jumps() {
-    use crate::flow::grid_phase;
-    // Below the first jump: the original 0.02 phase.
-    assert_eq!(grid_phase(84.98), 0.02);
-    assert_eq!(grid_phase(100.0), 0.02);
-    assert_eq!(grid_phase(250.70), 0.02);
-    // Exactly on J1 (251.00): not yet jumped; just past it: 0.05.
-    assert_eq!(grid_phase(251.00), 0.02);
-    assert_eq!(grid_phase(251.01), 0.05);
-    assert_eq!(grid_phase(251.329), 0.05);
-    // J2 (418.53): 0.05 below it, 0.07 above it.
-    assert_eq!(grid_phase(418.53), 0.05);
-    assert_eq!(grid_phase(418.54), 0.07);
-    // J3 (586.05): 0.07 below it, 0.10 above it.
-    assert_eq!(grid_phase(586.05), 0.07);
-    assert_eq!(grid_phase(586.06), 0.10);
-    // The cycle repeats: J4 at 753.58 (+0.03), so 0.10 below it, 0.13 above it.
-    // (Off the exact boundary: f32 cannot represent 753.58 — f32(753.58) is
-    // 753.580017…, already past the jump — so the exact-boundary value is not
-    // asserted here. No body baseline reaches this height anyway: the body
-    // bottom is 720 pt.)
-    assert_eq!(grid_phase(753.50), 0.10);
-    assert_eq!(grid_phase(753.70), 0.13);
-}
-
-/// R1 ceiling rule (round 40 (b), rounds 38–39): a bold chunk ceilings when its
-/// remainder is large and it sits past the first jump or near the top of the page.
-/// A Bold 16 line (pitch 39.902, ascent 18.875, descent 7.727) at phase 0.05 with
-/// vmod 0.07 ceilings to floor + 0.12; the same line floors when it is not bold,
-/// or when its vmod is at or below the 0.0325 edge. At phase 0.02 the
-/// lines_above ≤ 1 clause decides: the thesis p12 blk35 (v 138.78, vmod 0.037,
-/// lines_above 1) ceilings, while the same line with lines_above 2 floors — the
-/// boundary the p13 blk40 / p17 blk69 floors pin. When the DROP rule and R1 fire
-/// together the target is the floor (the measured conflict rule).
-#[test]
-fn bold_chunk_ceilings_at_the_solved_phase() {
-    use crate::flow::{ShiftInputs, chunk_baseline_shift};
-    // Phase 0.05 (v = 300.0): floor 299.93, vmod 0.07 — bold ceilings to 300.05.
-    let shift = chunk_baseline_shift(300.0, 39.902, 18.875, 7.727, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
-    assert!((300.0 + shift - 300.05).abs() < 0.01, "bold at phase 0.05 should ceiling to 300.05, got {}", 300.0 + shift);
-    // The same line floors when it is not bold.
-    let shift = chunk_baseline_shift(300.0, 39.902, 18.875, 7.727, true, ShiftInputs { lines_above: 5, ..Default::default() });
-    assert!((300.0 + shift - 299.93).abs() < 0.01, "non-bold should floor to 299.93, got {}", 300.0 + shift);
-    // The vmod edge 0.0325: vmod 0.03 floors, vmod 0.04 ceilings.
-    let shift = chunk_baseline_shift(299.96, 39.902, 18.875, 7.727, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
-    assert!((299.96 + shift - 299.93).abs() < 0.01, "vmod 0.03 should floor to 299.93, got {}", 299.96 + shift);
-    let shift = chunk_baseline_shift(299.97, 39.902, 18.875, 7.727, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
-    assert!((299.97 + shift - 300.05).abs() < 0.01, "vmod 0.04 should ceiling to 300.05, got {}", 299.97 + shift);
-    // Phase 0.02 (thesis p12 blk35, real values): lines_above 1 ceilings to 138.86,
-    // lines_above 2 floors to 138.74.
-    let shift = chunk_baseline_shift(138.78, 39.902, 18.875, 7.727, true, ShiftInputs { bold_first: true, lines_above: 1, ..Default::default() });
-    assert!((138.78 + shift - 138.86).abs() < 0.01, "p12 blk35 should ceiling to 138.86, got {}", 138.78 + shift);
-    let shift = chunk_baseline_shift(138.78, 39.902, 18.875, 7.727, true, ShiftInputs { bold_first: true, lines_above: 2, ..Default::default() });
-    assert!((138.78 + shift - 138.74).abs() < 0.01, "lines_above 2 should floor to 138.74, got {}", 138.78 + shift);
-    // Conflict: a line satisfying both the DROP bands and R1 (drop metrics with
-    // bold set, vmod 0.055 at phase 0.10) takes the floor, not the drop or the
-    // ceiling. The pitch is 39.80 — outside the phi-gate's ±0.01 window around
-    // 39.785 — and the top_mod is 0.085, above the round-41 (h) exclusion, so
-    // both rules genuinely fire here: the old values (phase 0.05, vmod 0.04,
-    // asc_mod 0.05, top_mod 0.04) no longer conflict, because (h) suppresses
-    // the ceiling first and the DROP then fires on its own.
-    let shift = chunk_baseline_shift(649.355, 39.80, 13.03, 5.11, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
-    assert!((649.355 + shift - 649.30).abs() < 0.01, "drop+ceiling conflict should floor to 649.30, got {}", 649.355 + shift);
-}
-
-/// R1's bold input (round 40 diagnosis): `first_run_bold` reads the docx first
-/// run's `w:b` if present else `w:bCs`, not the first laid-out cluster's
-/// script-resolved bold. A `w:b`-only Arabic heading and a `w:bCs`-only
-/// digit-led heading ('1- …') are both bold to the measured rule, while a
-/// `w:b` present and off wins over `w:bCs`. Runs with no text (empty, or only a
-/// tab/break/object marker) are skipped; a run of only spaces counts.
-#[test]
-fn first_run_bold_reads_the_docx_first_run() {
-    use crate::flow::first_run_bold;
-    use wordcraft_doc::props::CharProps;
-    fn para(text: &str, props: Vec<(usize, CharProps)>) -> wordcraft_doc::Paragraph {
-        let mut p = wordcraft_doc::Paragraph::new();
-        p.text = text.to_string();
-        p.runs = props.into_iter().map(|(len, props)| wordcraft_doc::Run { len, props }).collect();
-        p
-    }
-    let bold = CharProps { bold: Some(true), ..Default::default() };
-    let bold_cs = CharProps { bold_cs: Some(true), ..Default::default() };
-    let off = CharProps { bold: Some(false), bold_cs: Some(true), ..Default::default() };
-    let plain = CharProps::default();
-    // w:b-only Arabic heading: bold.
-    assert!(first_run_bold(&para("أولاً", vec![(10, bold.clone())])));
-    // w:bCs-only digit-led heading: bold.
-    assert!(first_run_bold(&para("1- ", vec![(3, bold_cs.clone())])));
-    // w:b present and off wins over w:bCs.
-    assert!(!first_run_bold(&para("x", vec![(1, off)])));
-    // Neither set: not bold.
-    assert!(!first_run_bold(&para("x", vec![(1, plain.clone())])));
-    // An empty run and a tab-only run are skipped; the next text run decides.
-    assert!(!first_run_bold(&para("\tx", vec![(0, bold.clone()), (1, bold.clone()), (1, plain.clone())])));
-    assert!(first_run_bold(&para("\tx", vec![(0, bold.clone()), (1, bold.clone()), (1, bold_cs)])));
-    // A run of only spaces counts as the first text run.
-    assert!(first_run_bold(&para(" x", vec![(1, bold), (1, plain)])));
-    // No runs: not bold.
-    assert!(!first_run_bold(&wordcraft_doc::Paragraph::new()));
-}
-
-/// R1's size input (round 41 (g)): `first_run_size` reads the same first run
-/// `first_run_bold` reads — its direct `w:sz` in points, with no style
-/// fallback. Runs with no text are skipped the same way; a run with no
-/// direct size reads `None`.
-#[test]
-fn first_run_size_reads_the_docx_first_run() {
-    use crate::flow::first_run_size;
-    use wordcraft_doc::props::CharProps;
-    fn para(text: &str, props: Vec<(usize, CharProps)>) -> wordcraft_doc::Paragraph {
-        let mut p = wordcraft_doc::Paragraph::new();
-        p.text = text.to_string();
-        p.runs = props.into_iter().map(|(len, props)| wordcraft_doc::Run { len, props }).collect();
-        p
-    }
-    let sz16 = CharProps { size: Some(16.0), ..Default::default() };
-    let sz18 = CharProps { size: Some(18.0), ..Default::default() };
-    let sz20 = CharProps { size: Some(20.0), ..Default::default() };
-    let plain = CharProps::default();
-    assert_eq!(first_run_size(&para("x", vec![(1, sz16.clone())])), Some(16.0));
-    assert_eq!(first_run_size(&para("x", vec![(1, sz18)])), Some(18.0));
-    assert_eq!(first_run_size(&para("x", vec![(1, sz20)])), Some(20.0));
-    // No direct size: None, not a style-resolved value.
-    assert_eq!(first_run_size(&para("x", vec![(1, plain.clone())])), None);
-    // An empty run and a tab-only run are skipped; the next text run decides.
-    assert_eq!(first_run_size(&para("\tx", vec![(0, sz16.clone()), (1, sz16.clone()), (1, plain.clone())])), None);
-    assert_eq!(first_run_size(&para("\tx", vec![(0, sz16.clone()), (1, plain.clone()), (1, sz16)])), Some(16.0));
-    // No runs: None.
-    assert_eq!(first_run_size(&wordcraft_doc::Paragraph::new()), None);
-}
-
-/// R1 size cap (round 41 (g)): a bold 16 pt line ceilings, but the same line
-/// at 18 pt or 20 pt floors — the thesis R1 false positives at 20 pt (p1
-/// blk1) and 18 pt (p90 blk247) floor in Word while all 55 true ceilings sit
-/// at 16 pt or below. Unknown size (no direct `w:sz`) ceilings as before.
-#[test]
-fn r1_ceiling_is_capped_by_first_run_size() {
-    use crate::flow::{ShiftInputs, chunk_baseline_shift};
-    // Phase 0.05 (v = 300.0): floor 299.93, vmod 0.07 — bold 16 pt ceilings
-    // to 300.05.
-    let shift = chunk_baseline_shift(
-        300.0,
-        39.902,
-        18.875,
-        7.727,
-        true,
-        ShiftInputs { bold_first: true, lines_above: 5, first_size_pt: Some(16.0), ..Default::default() },
-    );
-    assert!((300.0 + shift - 300.05).abs() < 0.01, "bold 16 pt should ceiling to 300.05, got {}", 300.0 + shift);
-    // The same line at 18 pt floors to 299.93.
-    let shift = chunk_baseline_shift(
-        300.0,
-        39.902,
-        18.875,
-        7.727,
-        true,
-        ShiftInputs { bold_first: true, lines_above: 5, first_size_pt: Some(18.0), ..Default::default() },
-    );
-    assert!((300.0 + shift - 299.93).abs() < 0.01, "bold 18 pt should floor to 299.93, got {}", 300.0 + shift);
-    // And at 20 pt.
-    let shift = chunk_baseline_shift(
-        300.0,
-        39.902,
-        18.875,
-        7.727,
-        true,
-        ShiftInputs { bold_first: true, lines_above: 5, first_size_pt: Some(20.0), ..Default::default() },
-    );
-    assert!((300.0 + shift - 299.93).abs() < 0.01, "bold 20 pt should floor to 299.93, got {}", 300.0 + shift);
-    // Unknown size ceilings as before.
-    let shift = chunk_baseline_shift(300.0, 39.902, 18.875, 7.727, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
-    assert!((300.0 + shift - 300.05).abs() < 0.01, "bold with unknown size should ceiling to 300.05, got {}", 300.0 + shift);
-}
-
-/// R1 top-mod exclusion (round 41 (h)): a bold line whose top sits low in
-/// its grid cell (top_mod ≤ 0.08) with a large descent remainder (desc_mod ≥
-/// 0.058) does not ceiling. Pinned on the thesis case that drove it — p95
-/// blk267 — with the ENGINE's real inputs (v = 98.9765625, asc = 12.9765625,
-/// from the anchor dump), not the rounded Word-Tm values in the decision
-/// data (v 98.977, asc 12.977, top_mod 0.0799971): the engine's top_mod is
-/// 0.0800019 against its f32 grid, so the exclusion needs its 1e-4 epsilon
-/// or blk267 ceilings to 99.02 instead of flooring to 98.90 as Word does.
-/// (The v literal is written 98.976_56 — the same f32 — because clippy's
-/// excessive-precision lint rejects the 10-digit form.) The synthetic pair shows the
-/// exclusion is the desc_mod half that decides: the same line with desc
-/// 7.727 (desc_mod 0.047) still ceilings.
-#[test]
-fn r1_ceiling_is_excluded_by_top_mod() {
-    use crate::flow::{ShiftInputs, chunk_baseline_shift};
-    // Thesis p95 blk267 (engine values): without the exclusion R1 would
-    // ceiling it to 99.02; Word floors it to 98.90.
-    let shift = chunk_baseline_shift(
-        98.976_56,
-        20.970,
-        12.9765625,
-        5.258,
-        true,
-        ShiftInputs { bold_first: true, lines_above: 0, first_size_pt: Some(16.0), ..Default::default() },
-    );
-    assert!((98.976_56 + shift - 98.90).abs() < 0.01, "p95 blk267 should floor to 98.90, got {}", 98.976_56 + shift);
-    // Synthetic: v = 300.03 (phase 0.05, vmod 0.10), top_mod 0.013 — R1 would
-    // ceiling to 300.05; the exclusion floors it to 299.93.
-    let shift = chunk_baseline_shift(300.03, 20.970, 12.977, 5.258, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
-    assert!((300.03 + shift - 299.93).abs() < 0.01, "top_mod 0.013 should floor to 299.93, got {}", 300.03 + shift);
-    // The same line with desc 7.727 (desc_mod 0.047) still ceilings to 300.05.
-    let shift = chunk_baseline_shift(300.03, 20.970, 12.977, 7.727, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
-    assert!((300.03 + shift - 300.05).abs() < 0.01, "desc_mod 0.047 should ceiling to 300.05, got {}", 300.03 + shift);
-}
-
-/// Non-bold ceiling (round 41 (i)): a non-bold line with a small pitch
-/// remainder (pitch_mod < 0.023) and a large remainder (vmod ≥ 0.05)
-/// ceilings. Pinned on the thesis case that drove it — p12 blk38 (v =
-/// 494.44, pitch 26.523, asc 18.875, desc 7.648, non-bold, lines_above 13)
-/// — which Word ceilings to 494.47. A pitch just outside the window
-/// (30.592, pitch_mod 0.112) floors, and a bold line at the same spot floors
-/// (R1 does not fire at phase 0.02 with lines_above 5, and the rule is
-/// non-bold only) while its non-bold twin ceilings.
-#[test]
-fn non_bold_lines_ceiling_at_small_pitch_remainder() {
-    use crate::flow::{ShiftInputs, chunk_baseline_shift};
-    // Phase 0.05 (v = 300.0): floor 299.93, vmod 0.07 — non-bold pitch 26.523
-    // ceilings to 300.05.
-    let shift = chunk_baseline_shift(300.0, 26.523, 18.875, 7.648, true, ShiftInputs { lines_above: 5, ..Default::default() });
-    assert!((300.0 + shift - 300.05).abs() < 0.01, "non-bold 26.523 should ceiling to 300.05, got {}", 300.0 + shift);
-    // Thesis p12 blk38 (real values): Word ceilings it to 494.47.
-    let shift = chunk_baseline_shift(494.44, 26.523, 18.875, 7.648, true, ShiftInputs { lines_above: 13, ..Default::default() });
-    assert!((494.44 + shift - 494.47).abs() < 0.01, "p12 blk38 should ceiling to 494.47, got {}", 494.44 + shift);
-    // Pitch 30.592 (pitch_mod 0.112) at the same spot floors to 299.93.
-    let shift = chunk_baseline_shift(300.0, 30.592, 18.875, 7.648, true, ShiftInputs { lines_above: 5, ..Default::default() });
-    assert!((300.0 + shift - 299.93).abs() < 0.01, "pitch 30.592 should floor to 299.93, got {}", 300.0 + shift);
-    // Phase 0.02 (v = 138.81): floor 138.74, vmod 0.07 — the bold line floors
-    // (R1 does not fire here) while the non-bold twin ceilings to 138.86.
-    let shift = chunk_baseline_shift(138.81, 26.523, 18.875, 7.648, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
-    assert!((138.81 + shift - 138.74).abs() < 0.01, "bold 26.523 at phase 0.02 should floor to 138.74, got {}", 138.81 + shift);
-    let shift = chunk_baseline_shift(138.81, 26.523, 18.875, 7.648, true, ShiftInputs { lines_above: 5, ..Default::default() });
-    assert!((138.81 + shift - 138.86).abs() < 0.01, "non-bold 26.523 at phase 0.02 should ceiling to 138.86, got {}", 138.81 + shift);
-}
-
-/// DROP φ-gate (round 40 (c), rounds 38–39), refined round 41 (e): pitch
-/// 39.785 (SA16 1.5× regular) drops only at phase ≤ 0.05 — unless its
-/// remainder is tiny. A 39.785 line in the drop zone (pitch remainder 0.065,
-/// ascent 0.05, descent 0.07, vmod 0.01) drops at phase 0.05; at phase 0.07
-/// it still drops when vmod is 0.01 (thesis p15 blk57, vmod 0.008 — below
-/// every false drop's 0.029) but floors when vmod is 0.03 (the 10 false drops
-/// sit at vmod 0.029–0.057). The gate is pitch-specific: a 20.970 line with
-/// the same vmod still drops at phase 0.07 (the Group-B false drops are NOT
-/// gated), and a pitch just outside the window (39.80) still drops.
-#[test]
-fn pitch_39_785_drop_is_gated_by_phase() {
-    use crate::flow::{ShiftInputs, chunk_baseline_shift};
-    // Phase 0.05 (v = 299.95): floor 299.93, vmod 0.02 — drops to 299.81.
-    let shift = chunk_baseline_shift(299.95, 39.785, 13.01, 5.11, true, ShiftInputs { lines_above: 9, ..Default::default() });
-    assert!((299.95 + shift - 299.81).abs() < 0.01, "39.785 at phase 0.05 should drop to 299.81, got {}", 299.95 + shift);
-    // Phase 0.07 (v = 500.0): floor 499.99, vmod 0.01 — tiny remainder, still
-    // drops to 499.87 (thesis p15 blk57).
-    let shift = chunk_baseline_shift(500.0, 39.785, 13.01, 5.11, true, ShiftInputs { lines_above: 9, ..Default::default() });
-    assert!((500.0 + shift - 499.87).abs() < 0.01, "39.785 at phase 0.07 with vmod 0.01 should drop to 499.87, got {}", 500.0 + shift);
-    // Phase 0.07 (v = 500.02): floor 499.99, vmod 0.03 — gated, floors to 499.99.
-    let shift = chunk_baseline_shift(500.02, 39.785, 13.01, 5.11, true, ShiftInputs { lines_above: 9, ..Default::default() });
-    assert!((500.02 + shift - 499.99).abs() < 0.01, "39.785 at phase 0.07 with vmod 0.03 should floor to 499.99, got {}", 500.02 + shift);
-    // Pitch 20.970 at phase 0.07 still drops (Group-B is not gated by the
-    // phi-gate) — with a table above it, as the round-41 Group-B gate
-    // requires (without one, and with lines_above 9, it floors).
-    let shift = chunk_baseline_shift(500.0, 20.970, 12.977, 5.258, true, ShiftInputs { lines_above: 9, table_above: true, ..Default::default() });
-    assert!((500.0 + shift - 499.87).abs() < 0.01, "20.970 at phase 0.07 should still drop to 499.87, got {}", 500.0 + shift);
-    // Pitch 39.80 (outside the ±0.01 window) at phase 0.07 still drops.
-    let shift = chunk_baseline_shift(500.0, 39.80, 13.01, 5.11, true, ShiftInputs { lines_above: 9, ..Default::default() });
-    assert!((500.0 + shift - 499.87).abs() < 0.01, "39.80 at phase 0.07 should still drop to 499.87, got {}", 500.0 + shift);
-}
-
-/// Group-B gate (round 41 (f), rounds 38–39): a pitch-20.970 line in the drop
-/// zone (pitch remainder 0.090, ascent 0.017, descent 0.098, vmod 0.04) drops
-/// only above a table or early on the page. With a table above it drops; with
-/// none it drops while lines_above ≤ 7 (the engine-side form of the measured
-/// chunk_idx ≤ 3.5 — the kept sets are identical on all 27 thesis firers)
-/// and floors at lines_above 8 (thesis p95 blk272 is the one true drop lost,
-/// lines_above 8 with no table above). The gate is pitch-specific: a 39.785
-/// line with the same vmod drops with no table above and lines_above 9.
-#[test]
-fn pitch_20_970_drop_is_gated_by_table_or_early_page() {
-    use crate::flow::{ShiftInputs, chunk_baseline_shift};
-    // Phase 0.05 (v = 299.97): floor 299.93, vmod 0.04 — drops to 299.81.
-    // Table above: drops.
-    let shift = chunk_baseline_shift(299.97, 20.970, 12.977, 5.258, true, ShiftInputs { lines_above: 9, table_above: true, ..Default::default() });
-    assert!((299.97 + shift - 299.81).abs() < 0.01, "20.970 with a table above should drop to 299.81, got {}", 299.97 + shift);
-    // No table, lines_above 7: drops (early on the page).
-    let shift = chunk_baseline_shift(299.97, 20.970, 12.977, 5.258, true, ShiftInputs { lines_above: 7, ..Default::default() });
-    assert!((299.97 + shift - 299.81).abs() < 0.01, "20.970 with lines_above 7 should drop to 299.81, got {}", 299.97 + shift);
-    // No table, lines_above 8: gated, floors to 299.93.
-    let shift = chunk_baseline_shift(299.97, 20.970, 12.977, 5.258, true, ShiftInputs { lines_above: 8, ..Default::default() });
-    assert!((299.97 + shift - 299.93).abs() < 0.01, "20.970 with lines_above 8 should floor to 299.93, got {}", 299.97 + shift);
-    // No table, lines_above 9: gated, floors to 299.93.
-    let shift = chunk_baseline_shift(299.97, 20.970, 12.977, 5.258, true, ShiftInputs { lines_above: 9, ..Default::default() });
-    assert!((299.97 + shift - 299.93).abs() < 0.01, "20.970 with lines_above 9 should floor to 299.93, got {}", 299.97 + shift);
-    // Pitch 39.785 at the same spot drops with no table above and
-    // lines_above 9 (the gate is 20.970-only).
-    let shift = chunk_baseline_shift(299.97, 39.785, 13.01, 5.11, true, ShiftInputs { lines_above: 9, ..Default::default() });
-    assert!((299.97 + shift - 299.81).abs() < 0.01, "39.785 with no table above should still drop to 299.81, got {}", 299.97 + shift);
-}
-
 /// A centered paragraph does not drop (round 32): probe32 A1/A2/A3 and the thesis
 /// figure captions all floor in Word, while the same metrics drop when the paragraph
 /// is justified. The gate is the `allow_drop` flag: with it off, an 11 pt line in
@@ -15382,10 +15072,10 @@ fn pitch_20_970_drop_is_gated_by_table_or_early_page() {
 /// floor (105.98); with it on, it drops (105.86).
 #[test]
 fn centered_paragraph_does_not_drop() {
-    use crate::flow::{ShiftInputs, chunk_baseline_shift};
-    let shift = chunk_baseline_shift(105.997, 20.970, 12.977, 5.258, false, ShiftInputs::default());
+    use crate::flow::chunk_baseline_shift;
+    let shift = chunk_baseline_shift(105.997, 20.970, 12.977, 5.258, false);
     assert!((105.997 + shift - 105.98).abs() < 0.01, "centered should floor to 105.98, got {}", 105.997 + shift);
-    let shift = chunk_baseline_shift(105.997, 20.970, 12.977, 5.258, true, ShiftInputs::default());
+    let shift = chunk_baseline_shift(105.997, 20.970, 12.977, 5.258, true);
     assert!((105.997 + shift - 105.86).abs() < 0.01, "justified should drop to 105.86, got {}", 105.997 + shift);
 }
 
