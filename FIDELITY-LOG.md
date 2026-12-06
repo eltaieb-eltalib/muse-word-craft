@@ -5,6 +5,40 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 37: post-table gap isolated (not a table error); p12 isolated (not a section-start error); phase mechanism confirmed, ceiling rule missing — measurement-only, no engine fix
+
+Report: `fixes-round37.md`. **No engine fix shipped; r61 numbers stand (mean
+SSIM 0.9821, median 0.9804, min 0.9626 p91, 100 pp, 0 improved / 0 regressed).**
+Host-side only (probe34 Word run still blocked; VM stayed down). Post-table
+gap (p86–89, p91): decomposed component by component from Tm baselines +
+PDF border rects/strokes + docx — every geometric component agrees within
+0.05 (last cell baseline −0.05/0.00, table bottom +0.02/+0.01, bottom→1st
+baseline +0.05/−0.04); Table 11 (p91) is the exact control (dy −0.03), so
+**the +0.07 is not a table-geometry error**. (Also corrected: the يتضح paras
+are justified, before 0 / after 6 pt — the centered paragraph is the table
+caption; the "last row 0.5 too tall" reading was a rect-top measurement
+artifact.) **The phase mechanism reproduces the post-table paragraphs
+exactly:** height model (T = 163.5) predicts Word's phase (0.07 on p86–89,
+0.05 on p91), and with that phase WC's existing floor+DROP shift gives
+Word's first baseline exactly on all five paragraphs — the DROP rule is
+correct, only its phase input was wrong. p12: first chunk exact (0.00);
+errors are per-chunk floor-vs-ceiling decisions (Word floors blk34/36,
+ceilings blk35/37/38/39); the height model predicts Word's phase exactly
+on all six p12 chunks; not a section-start error (same −0.12 on plain
+pages p78/p82; section starts p81/p95 exact). **Phase-corrected shift
+tested globally (275 chunks): median |dy| 0.030 → 0.000, exact 114 → 174,
+improved 80 — but 47 regressions (27 missing-ceiling-rule, 16 false-DROP,
+3 bold-heading dec+2, 1 phase-boundary blk265 +0.03), mean unchanged, p12
+worse — NOT shipped.** Decision analysis (275 chunks): floor 146, ceiling
+64, drop 59, +2 steps 6; DROP rule predicts 57/59 drops at the corrected
+phase, with 20 false drops (10 same-metrics-as-post-table but following
+body text, not tables). No (vmod, pitch, asc, desc) separator found for
+floor-vs-ceiling. Unblocks: a ceiling probe, the height model's boundary
+errors, and the Group-B DROP discriminator — all need the probe34 Word
+run. Fonts were wiped by a host replacement at the round's start and
+reinstalled (Simplified Arabic, Carlito, Times New Roman verified in
+`fc-list`). No repo checks re-run (no engine code changed).
+
 ## 2026-12-06 — Round 36: phase-jump height model (94%), 10 pt Latin, row-top quantization — measurement-only, no engine fix
 
 Report: `fixes-round36.md`. **No engine fix shipped; r61 numbers stand (mean
