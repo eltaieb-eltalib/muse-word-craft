@@ -5,6 +5,33 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 35: probe34 Word run still blocked; mark-baseline "quirk" traced to GPOS (no fix); readout ready
+
+Report: `fixes-round35.md`. **No engine fix shipped; r61 numbers stand (mean
+SSIM 0.9821, median 0.9804, min 0.9626 p91, 100 pp, 0 improved / 0 regressed).**
+The probe34 guest run is blocked a second time: a runtime security check
+flagged the tool result echoing the guest PowerShell download commands, and
+the notice forbids running the flagged content (including the `guest.py`
+driver) on the agent's own authority — the step needs the user's plain-words
+go-ahead via the parent; no file reached the guest, no `probe34-word.pdf`
+exists. The VM is left running (QEMU PID 22605, control 8900, transfer 8000
+serving the probe files). **Round 34 finding 5 is withdrawn: the "+1.18/+3.33
+pt paren runs" are not parens — the WC subset font's ToUnicode maps them to
+U+064B fathatan and U+064F dammah — and the offsets are exactly Simplified
+Arabic's GPOS MarkBasePos attachment (fathatan anchor 1800 vs alef base
+anchor 1580 → −220 units = −1.1816 pt at 11 pt; dammah anchor 1800 vs
+yehmedial base anchor 1180 → −620 units = −3.3301 pt), carried faithfully
+from the shaper through layout to the PDF Tm; Word 2013 applies the
+identical offsets (its stream uses `TD` vertical moves −1.2 and −3.36) and
+the mark ink lands within 0.03 pt of WC's — no bug, no fix.** Readout script
+`~/workspace/r35-scratch/probe34_readout.py` is written and smoke-tested
+(WC-vs-WC: all dy 0.00); WC's predictions awaiting Word's verdict: §A regular
+drops while bold floors at phased vmod 0.027–0.047 (A16-150 after=6, A11-115
+after=4/6; A16-115 never drops — pitch gate), §B number cells FLOOR at vmod
+0.107 / DROP at 0.037. Per-line chain still blocked on phase jumps; 10 pt
+Latin line-height and row-top quantization still open. No repo checks re-run
+(no engine code changed).
+
 ## 2026-12-06 — Round 34: anchor-accuracy investigation (Tm-exact); NO engine change; probe34 built, Word run blocked
 
 Report: `fixes-round34.md`. **No engine fix shipped; r61 numbers stand (mean
