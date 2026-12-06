@@ -14979,7 +14979,7 @@ fn line_baselines_sit_on_the_0_12pt_grid() {
 /// floor grid point below the first baseline, one step lower when it drops (round 28).
 #[test]
 fn chunk_first_baseline_snaps_to_the_grid() {
-    use crate::flow::{chunk_baseline_shift, first_baseline_drops};
+    use crate::flow::{ShiftInputs, chunk_baseline_shift, first_baseline_drops};
     // A line that drops: pitch remainder 0.07, ascent remainder 0.05, descent 0.07,
     // with its baseline in the lower half of its grid cell.
     let (pitch, asc, desc) = (39.79, 13.01, 5.11);
@@ -14995,7 +14995,7 @@ fn chunk_first_baseline_snaps_to_the_grid() {
     // at most two grid steps.
     for (v, drops) in [(100.0, true), (100.0, false), (84.98, true), (84.98, false)] {
         let (p, a, d) = if drops { (pitch, asc, desc) } else { (39.75, asc, desc) };
-        let shift = chunk_baseline_shift(v, p, a, d, true, false, 0);
+        let shift = chunk_baseline_shift(v, p, a, d, true, ShiftInputs::default());
         assert!((-0.25..=0.001).contains(&shift), "shift {shift} out of range for v={v}");
         let snapped = v + shift;
         let phase = (snapped - 0.02).rem_euclid(0.12);
@@ -15009,11 +15009,11 @@ fn chunk_first_baseline_snaps_to_the_grid() {
     }
     // p50 (round 29 build C): the baseline sits exactly on the grid (90.86, 757 steps),
     // so the floor is itself and the drop lands on 90.74, Word's value — not 90.62.
-    let shift = chunk_baseline_shift(90.86, pitch, asc, desc, true, false, 0);
+    let shift = chunk_baseline_shift(90.86, pitch, asc, desc, true, ShiftInputs::default());
     assert!((90.86 + shift - 90.74).abs() < 0.01, "p50 should snap to 90.74, got {}", 90.86 + shift);
     // p47 (round 29 build C): the same metrics, but the baseline sits 0.10 above its
     // floor, so it takes the floor (90.74), not the drop (90.62).
-    let shift = chunk_baseline_shift(90.84, pitch, asc, desc, true, false, 0);
+    let shift = chunk_baseline_shift(90.84, pitch, asc, desc, true, ShiftInputs::default());
     assert!((90.84 + shift - 90.74).abs() < 0.01, "p47 should snap to 90.74, got {}", 90.84 + shift);
     // p91 (round 31): an 11 pt body line — pitch 20.970, ascent 12.977, descent 5.258
     // (Simplified Arabic 11 pt, reached when a run sets `w:sz` but no `w:szCs`, so the
@@ -15024,13 +15024,13 @@ fn chunk_first_baseline_snaps_to_the_grid() {
     // Round 40 (a): the solved phase at this height is 0.05 (v > 251.00), so the floor
     // itself is 251.21 — Word's exact value, with no drop (vmod 0.119 ≥ 0.06).
     assert!(first_baseline_drops(20.970, 12.977, 5.258, 0.029), "the 11 pt line should drop");
-    let shift = chunk_baseline_shift(251.329, 20.970, 12.977, 5.258, true, false, 0);
+    let shift = chunk_baseline_shift(251.329, 20.970, 12.977, 5.258, true, ShiftInputs::default());
     assert!((251.329 + shift - 251.21).abs() < 0.01, "p91 should snap to 251.21, got {}", 251.329 + shift);
     // ... but a Bold 16 line must NOT drop: its descent remainder (0.047) sits just
     // below the descent band's lower edge, and Word takes the floor there (thesis p12:
     // WC 90.875, floor 90.86, Word 90.86).
     assert!(!first_baseline_drops(39.902, 18.875, 7.727, 0.015), "the Bold 16 line should take the floor");
-    let shift = chunk_baseline_shift(90.875, 39.902, 18.875, 7.727, true, false, 0);
+    let shift = chunk_baseline_shift(90.875, 39.902, 18.875, 7.727, true, ShiftInputs::default());
     assert!((90.875 + shift - 90.86).abs() < 0.01, "Bold 16 should snap to 90.86, got {}", 90.875 + shift);
 }
 
@@ -15110,27 +15110,27 @@ fn grid_phase_follows_the_fixed_absolute_jumps() {
 /// together the target is the floor (the measured conflict rule).
 #[test]
 fn bold_chunk_ceilings_at_the_solved_phase() {
-    use crate::flow::chunk_baseline_shift;
+    use crate::flow::{ShiftInputs, chunk_baseline_shift};
     // Phase 0.05 (v = 300.0): floor 299.93, vmod 0.07 — bold ceilings to 300.05.
-    let shift = chunk_baseline_shift(300.0, 39.902, 18.875, 7.727, true, true, 5);
+    let shift = chunk_baseline_shift(300.0, 39.902, 18.875, 7.727, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
     assert!((300.0 + shift - 300.05).abs() < 0.01, "bold at phase 0.05 should ceiling to 300.05, got {}", 300.0 + shift);
     // The same line floors when it is not bold.
-    let shift = chunk_baseline_shift(300.0, 39.902, 18.875, 7.727, true, false, 5);
+    let shift = chunk_baseline_shift(300.0, 39.902, 18.875, 7.727, true, ShiftInputs { lines_above: 5, ..Default::default() });
     assert!((300.0 + shift - 299.93).abs() < 0.01, "non-bold should floor to 299.93, got {}", 300.0 + shift);
     // The vmod edge 0.0325: vmod 0.03 floors, vmod 0.04 ceilings.
-    let shift = chunk_baseline_shift(299.96, 39.902, 18.875, 7.727, true, true, 5);
+    let shift = chunk_baseline_shift(299.96, 39.902, 18.875, 7.727, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
     assert!((299.96 + shift - 299.93).abs() < 0.01, "vmod 0.03 should floor to 299.93, got {}", 299.96 + shift);
-    let shift = chunk_baseline_shift(299.97, 39.902, 18.875, 7.727, true, true, 5);
+    let shift = chunk_baseline_shift(299.97, 39.902, 18.875, 7.727, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
     assert!((299.97 + shift - 300.05).abs() < 0.01, "vmod 0.04 should ceiling to 300.05, got {}", 299.97 + shift);
     // Phase 0.02 (thesis p12 blk35, real values): lines_above 1 ceilings to 138.86,
     // lines_above 2 floors to 138.74.
-    let shift = chunk_baseline_shift(138.78, 39.902, 18.875, 7.727, true, true, 1);
+    let shift = chunk_baseline_shift(138.78, 39.902, 18.875, 7.727, true, ShiftInputs { bold_first: true, lines_above: 1, ..Default::default() });
     assert!((138.78 + shift - 138.86).abs() < 0.01, "p12 blk35 should ceiling to 138.86, got {}", 138.78 + shift);
-    let shift = chunk_baseline_shift(138.78, 39.902, 18.875, 7.727, true, true, 2);
+    let shift = chunk_baseline_shift(138.78, 39.902, 18.875, 7.727, true, ShiftInputs { bold_first: true, lines_above: 2, ..Default::default() });
     assert!((138.78 + shift - 138.74).abs() < 0.01, "lines_above 2 should floor to 138.74, got {}", 138.78 + shift);
     // Conflict: a line satisfying both the DROP bands and R1 (drop metrics with
     // bold set, vmod 0.04 at phase 0.05) takes the floor, not the drop or the ceiling.
-    let shift = chunk_baseline_shift(299.97, 39.79, 13.01, 5.11, true, true, 5);
+    let shift = chunk_baseline_shift(299.97, 39.79, 13.01, 5.11, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
     assert!((299.97 + shift - 299.93).abs() < 0.01, "drop+ceiling conflict should floor to 299.93, got {}", 299.97 + shift);
 }
 
@@ -15181,18 +15181,18 @@ fn first_run_bold_reads_the_docx_first_run() {
 /// NOT gated), and a pitch just outside the window (39.80) still drops.
 #[test]
 fn pitch_39_785_drop_is_gated_by_phase() {
-    use crate::flow::chunk_baseline_shift;
+    use crate::flow::{ShiftInputs, chunk_baseline_shift};
     // Phase 0.05 (v = 299.95): floor 299.93, vmod 0.02 — drops to 299.81.
-    let shift = chunk_baseline_shift(299.95, 39.785, 13.01, 5.11, true, false, 9);
+    let shift = chunk_baseline_shift(299.95, 39.785, 13.01, 5.11, true, ShiftInputs { lines_above: 9, ..Default::default() });
     assert!((299.95 + shift - 299.81).abs() < 0.01, "39.785 at phase 0.05 should drop to 299.81, got {}", 299.95 + shift);
     // Phase 0.07 (v = 500.0): floor 499.99, vmod 0.01 — gated, floors to 499.99.
-    let shift = chunk_baseline_shift(500.0, 39.785, 13.01, 5.11, true, false, 9);
+    let shift = chunk_baseline_shift(500.0, 39.785, 13.01, 5.11, true, ShiftInputs { lines_above: 9, ..Default::default() });
     assert!((500.0 + shift - 499.99).abs() < 0.01, "39.785 at phase 0.07 should floor to 499.99, got {}", 500.0 + shift);
     // Pitch 20.970 at phase 0.07 still drops (Group-B is not gated).
-    let shift = chunk_baseline_shift(500.0, 20.970, 12.977, 5.258, true, false, 9);
+    let shift = chunk_baseline_shift(500.0, 20.970, 12.977, 5.258, true, ShiftInputs { lines_above: 9, ..Default::default() });
     assert!((500.0 + shift - 499.87).abs() < 0.01, "20.970 at phase 0.07 should still drop to 499.87, got {}", 500.0 + shift);
     // Pitch 39.80 (outside the ±0.01 window) at phase 0.07 still drops.
-    let shift = chunk_baseline_shift(500.0, 39.80, 13.01, 5.11, true, false, 9);
+    let shift = chunk_baseline_shift(500.0, 39.80, 13.01, 5.11, true, ShiftInputs { lines_above: 9, ..Default::default() });
     assert!((500.0 + shift - 499.87).abs() < 0.01, "39.80 at phase 0.07 should still drop to 499.87, got {}", 500.0 + shift);
 }
 
@@ -15203,10 +15203,10 @@ fn pitch_39_785_drop_is_gated_by_phase() {
 /// floor (105.98); with it on, it drops (105.86).
 #[test]
 fn centered_paragraph_does_not_drop() {
-    use crate::flow::chunk_baseline_shift;
-    let shift = chunk_baseline_shift(105.997, 20.970, 12.977, 5.258, false, false, 0);
+    use crate::flow::{ShiftInputs, chunk_baseline_shift};
+    let shift = chunk_baseline_shift(105.997, 20.970, 12.977, 5.258, false, ShiftInputs::default());
     assert!((105.997 + shift - 105.98).abs() < 0.01, "centered should floor to 105.98, got {}", 105.997 + shift);
-    let shift = chunk_baseline_shift(105.997, 20.970, 12.977, 5.258, true, false, 0);
+    let shift = chunk_baseline_shift(105.997, 20.970, 12.977, 5.258, true, ShiftInputs::default());
     assert!((105.997 + shift - 105.86).abs() < 0.01, "justified should drop to 105.86, got {}", 105.997 + shift);
 }
 

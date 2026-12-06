@@ -351,14 +351,27 @@ pub(crate) fn first_run_bold(p: &Paragraph) -> bool {
     false
 }
 
+/// Context inputs to [`chunk_baseline_shift`] beyond the line itself: what the
+/// chunk's paragraph and its place on the page contribute to the grid decision
+/// (round 40 (b) R1, round 41 gates). Bundled so the function stays under the
+/// clippy argument-count lint as the gates accumulate; further fields join it
+/// with the gates that read them. All fields default to the "no rule fires"
+/// value, so tests pin only the inputs they exercise.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct ShiftInputs {
+    /// Whether the paragraph's first run is bold (R1 ceiling rule).
+    pub bold_first: bool,
+    /// Lines already placed above this chunk on the page (R1, Group-B gate).
+    pub lines_above: usize,
+}
+
 /// The render-time baseline shift that puts a chunk's first baseline on Word's grid: the
 /// floor grid point below it, one step lower when it drops, one step higher when it
 /// ceilings. `v` is the chunk's first baseline in absolute (page) coordinates;
 /// `pitch`, `asc` and `desc` are that line's height and text ascent/descent.
 /// `allow_drop` is false for a centered paragraph that Word floors (round 32).
-/// `bold_first` is whether the paragraph's first run is bold, and `lines_above`
-/// how many lines are already placed above this chunk on the page — the two extra
-/// inputs of the R1 ceiling rule (round 40 (b)). The shift is the same for every
+/// `inputs` carries the paragraph/page context (`bold_first`, `lines_above` —
+/// see [`ShiftInputs`]). The shift is the same for every
 /// chunk of one paragraph (all its lines share the first baseline's grid offset),
 /// so the pitch chain stays intact across pages — which is why the snap must be
 /// per-placement, not a change to the shared `ParaLayout` (that would move lines
@@ -391,7 +404,7 @@ pub(crate) fn first_run_bold(p: &Paragraph) -> bool {
 /// grid — p50's 90.86, (90.86 − 0.02) / 0.12 = 757.0 — floored one step low (756), so the
 /// floor came out 90.74 and the drop pushed it to 90.62, a −0.24 shift where Word wants
 /// −0.12 (round 29 build B).
-pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32, allow_drop: bool, bold_first: bool, lines_above: usize) -> f32 {
+pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32, allow_drop: bool, inputs: ShiftInputs) -> f32 {
     let grid = f64::from(LINE_GRID);
     let phase = grid_phase(v);
     let v64 = f64::from(v);
@@ -407,7 +420,7 @@ pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32, allo
     // gate is 39.785-only — it does not touch the Group-B false drops.
     let drop = if drop && (pitch - 39.785).abs() < 0.01 && phase > 0.05 { false } else { drop };
     // Round 40 (b): R1 ceiling rule (see the doc comment above).
-    let ceil = bold_first && vmod > 0.0325 && (phase > 0.035 || lines_above <= 1);
+    let ceil = inputs.bold_first && vmod > 0.0325 && (phase > 0.035 || inputs.lines_above <= 1);
     let target = if drop && ceil {
         floor
     } else if drop {
@@ -1047,7 +1060,14 @@ impl<'a> Flow<'a> {
                         // digit-led headings).
                         let bold_first = first_run_bold(self.p);
                         let lines_above = lines_above_on_page(pb, v);
-                        chunk_baseline_shift(v, first.height, first.text_asc, first.text_desc, allow_drop, bold_first, lines_above)
+                        chunk_baseline_shift(
+                            v,
+                            first.height,
+                            first.text_asc,
+                            first.text_desc,
+                            allow_drop,
+                            ShiftInputs { bold_first, lines_above, ..Default::default() },
+                        )
                     }
                     _ => 0.0,
                 }
