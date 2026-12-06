@@ -5,6 +5,35 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 34: anchor-accuracy investigation (Tm-exact); NO engine change; probe34 built, Word run blocked
+
+Report: `fixes-round34.md`. **No engine fix shipped; r61 numbers stand (mean
+SSIM 0.9821, median 0.9804, min 0.9626 p91, 100 pp, 0 improved / 0 regressed).**
+Measurement upgrade: exact Tm baselines replace yMin (`tm_extract.py`) — yMin
+anchor errors were systematically ~0.04 low; exact anchor error median |err|
+0.058, p90 0.120, max 0.276 (275/288 body chunks matched). Headline findings:
+**bold first-line offset is exactly +0.12 (one grid step) in all three
+size/spacing comparisons** (clean page-top exact anchor_err: SA16 1.5× reg
++0.075 / bold −0.045; SA16 1.15× reg −0.045 / bold −0.165; SA11 1.15× reg +0.057
+/ bold −0.063) — hypothesis: bold descent remainder 0.047 sits just below the
+DROP band's lower edge (0.05), so bold floors where regular drops; the regular
+base itself has no clean fit yet and no bold fix was applied (a bare +0.12
+would overshoot bold by ~0.09). **Grid phase varies per chunk (0.02/0.05/0.07/
+0.10) with +0.02/+0.03 jumps every ~4 lines** (158 jumps, monotonic) — the
+absolute-floor chain (r59) fits only 59/159 chunks within 0.03, so the chain
+stays blocked on the phase-jump mechanism, not just anchor accuracy.
+**p91 para 698 line 3 is NOT +0.14** (exact Tm: dys −0.03/−0.03/+0.09/−0.03/
+−0.03/−0.03) — round 33's chain-residual diagnosis was a yMin paren artifact;
+also found WC draws single-glyph paren runs +1.18/+3.33 pt below the line
+baseline. probe34 (33 pp: §A bold offset sweep, §B number cells at vmod
+~0.047, §C Calibri pitch) is built and WC-rendered; **its Word run is blocked:
+a runtime security check flagged the tool result echoing the guest PowerShell
+commands, so the guest download/export step needs the parent's go-ahead** —
+the VM is left booted from `office-spss-ready` (QEMU PID 22605, VNC :1,
+control 8900, transfer server 8000 serving the probe files). Temporary ANCHOR
+dump reverted; tree clean at `de92185`. No repo checks re-run (no engine code
+changed).
+
 ## 2026-12-06 — Round 33: probe33 cell-DROP discriminator; cell threshold 0.05 → 0.044 SHIPPED (r61); B-chain chain and body gate REVERTED
 
 Report: `fixes-round33.md`. **One engine fix, shipped (engine r61). r61 vs r57: mean SSIM
