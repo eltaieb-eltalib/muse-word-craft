@@ -235,6 +235,28 @@ pub(crate) fn place_table(ctx: &mut Ctx, pb: &mut PageBuilder, t: &wordcraft_doc
     }
     // A table in the text flow starts below the floating objects in its way.
     below_floats(ctx, pb, pb.col_x() + tl.x, pb.col_x() + tl.x + tl.width);
+    // A table following a keepNext paragraph starts on a fresh page when its start need
+    // (the whole table when all its rows can't split and it fits on one page, else its
+    // header rows and the room its first row can start in) does not fit in the room left
+    // on this page — leaving the heading where it is, as Word does (Round 64). This is
+    // not `keep_together`'s job: that moves the paragraph, while Word moves the table.
+    // It fires only where `keep_together` did not already move the heading (that check
+    // measures the same need from the heading's position, so in the ordinary case the
+    // need already fits here); the fresh-page advance below is the residual case.
+    if !pb.web
+        && !pb.at_top()
+        && block
+            .checked_sub(1)
+            .and_then(|i| ctx.doc.body.get(i))
+            .and_then(|b| b.as_para())
+            .is_some_and(|p| ctx.doc.styles.resolve_para(&p.props).keep_next)
+    {
+        let need = table_start_need(ctx, t, block, width);
+        let remaining = pb.bottom - pb.y;
+        if need > remaining + 0.01 {
+            pb.advance(block, body_top);
+        }
+    }
     let header_rows: Vec<usize> = (0..t.rows.len()).take_while(|r| t.rows.get(*r).is_some_and(|row| row.props.header)).collect();
     // What one more repeat of the header rows costs (see `MAX_HEADER_ITEMS`; the items repeated
     // so far are counted in the whole layout).
