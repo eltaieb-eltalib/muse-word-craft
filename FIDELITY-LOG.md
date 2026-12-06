@@ -5,6 +5,34 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 49: (both/either) FPs, LTR lineGap/2, probe33b readout, probe34c/n/d — NO ENGINE CHANGE (vAlign cell rule implemented, measured, REVERTED)
+
+Report: `fixes-round49.md`. **Engine stays r62: measurement-only round.**
+The vAlign cell rule (top cells drop iff pitch_mod > 0.06 AND vmod < 0.044;
+center cells never drop, ceil iff vmod > 0.087) fits all 66 probe cells with
+0 errors — probe33b (raw Tm, not cluster means) narrows T_c to (0.077,
+0.097], and probe30b section E (all three rows of identical top-aligned
+cells drop −0.14) refutes the row-based ROLE rule — but BOTH branches are
+refuted on the thesis: the rule moves 47 lines on p86–89, nearly all from
+r62-exact (err 0.00) to +0.12 away; a branch-separation build ((i)-only)
+moves 27 of them, so center-never-drops AND center-ceils both fail on
+thesis center cells. Measured Phase-11 style: mean SSIM 0.9822 @150 and
+0.9829 @300, unchanged; 0 pages regressed >0.002, 0 improved; p86–89
+−0.0006..−0.0012; p91 untouched (0.9632). Reverted in full; binary rebuilt
+so binary == source == r62. Banked: (both/either) ceiling has NO clean
+refinement (best joint Td = 0.070/Tc = 0.075 → 522/612, 17 regressions);
+LTR mechanism FOUND — Word splits the external leading (lineGap/2:
+dy0 ≈ gap/2, 0.297 pt @14pt; FULL RULE 259/313 = 82.7% Tm-exact, not
+0-error, so not shipped; '2.x.1' rows and the option-branch attribution
+still open; validated: moves 0 SM/doc2 first lines). Designed, WC-rendered,
+NOT run in Word: probe34c (single-spaced bold SA16, 7 lines — drift vs
+flat), probe34n (number-cell pitch: 18.09 constant vs 17.79 tracking
+before+after), probe34d (LTR option separator: glyph vs indent/spacing).
+Next: Round 50 cell-feature dump to find the separator (line count? dy?)
+between probe and thesis center cells. Root causes per worst page
+(p91 item-cell first lines; p87/p88 table pages; p12 G5 floor; p78 blk191;
+p95 blk272) in the report §6.
+
 ## 2026-12-06 — Round 48: LTR anchors, probe34 readout rules, 26.602 drift, break-inflation fix — ONE FIX SHIPPED (r62)
 
 Report: `fixes-round48.md`. **Engine r61 → r62: one fix shipped — a manual
