@@ -5,6 +5,31 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 36: phase-jump height model (94%), 10 pt Latin, row-top quantization — measurement-only, no engine fix
+
+Report: `fixes-round36.md`. **No engine fix shipped; r61 numbers stand (mean
+SSIM 0.9821, median 0.9804, min 0.9626 p91, 100 pp, 0 improved / 0 regressed).**
+Host-side only (probe34 Word run still blocked; VM stayed down). Phase jumps:
+transitions fire at the first line whose ideal accumulated height from the
+page's first baseline exceeds m·T with **T ≈ 163.5 pt** and the fixed size cycle
++0.03/+0.02/+0.03 — **68/72 pages exact (94%)** on p12–85; global accumulator,
+paragraph-line schedule, top-margin origin and chunk carry-over all refuted.
+The d-offset (per-chunk grid phase) still has no predictor (oracle fits 77/78
+chunks; d=0 gives 80 line errors). Prototype: applying the height-model jumps
+improves median |dy| 0.045 → 0.030 but regresses 212/1089 lines, and the worst
+pages regress with 0 improvements (p87 0/7, p89 0/7, p88 0/6) — **not
+implemented**. 10 pt Latin: measured on all 38 footnote pages (113 lines),
+median |dy| 0.08, pitch diff mean −0.011 — the probe28d numbers do not
+reproduce in the thesis; no fix. Row-top quantization: row first baselines dy
+≤0.05, pitches match, cumulative grid mod 0.00 — already exact; no snap rule.
+WC "extra" table Tm baselines are combining-mark Tm ops (+1.18/+3.33), not
+extra lines. Worst-page root causes (Tm-exact): p87/88/89 post-table centered
+paragraph ("يتضح من الجدول") first baseline +0.07 too low (table-bottom /
+anchor error, sub-component not yet isolated); p91 is NOT a layout error
+(rows exact, post-table paragraph −0.03) — its SSIM gap is the Table 12 "(…)"
+font-substitution residual + para 698 phase/dy. p12 section-start anchor
+−0.12..−0.19. No repo checks re-run (no engine code changed).
+
 ## 2026-12-06 — Round 35: probe34 Word run still blocked; mark-baseline "quirk" traced to GPOS (no fix); readout ready
 
 Report: `fixes-round35.md`. **No engine fix shipped; r61 numbers stand (mean
