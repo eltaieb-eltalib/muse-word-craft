@@ -15134,6 +15134,43 @@ fn bold_chunk_ceilings_at_the_solved_phase() {
     assert!((299.97 + shift - 299.93).abs() < 0.01, "drop+ceiling conflict should floor to 299.93, got {}", 299.97 + shift);
 }
 
+/// R1's bold input (round 40 diagnosis): `first_run_bold` reads the docx first
+/// run's `w:b` if present else `w:bCs`, not the first laid-out cluster's
+/// script-resolved bold. A `w:b`-only Arabic heading and a `w:bCs`-only
+/// digit-led heading ('1- …') are both bold to the measured rule, while a
+/// `w:b` present and off wins over `w:bCs`. Runs with no text (empty, or only a
+/// tab/break/object marker) are skipped; a run of only spaces counts.
+#[test]
+fn first_run_bold_reads_the_docx_first_run() {
+    use crate::flow::first_run_bold;
+    use wordcraft_doc::props::CharProps;
+    fn para(text: &str, props: Vec<(usize, CharProps)>) -> wordcraft_doc::Paragraph {
+        let mut p = wordcraft_doc::Paragraph::new();
+        p.text = text.to_string();
+        p.runs = props.into_iter().map(|(len, props)| wordcraft_doc::Run { len, props }).collect();
+        p
+    }
+    let bold = CharProps { bold: Some(true), ..Default::default() };
+    let bold_cs = CharProps { bold_cs: Some(true), ..Default::default() };
+    let off = CharProps { bold: Some(false), bold_cs: Some(true), ..Default::default() };
+    let plain = CharProps::default();
+    // w:b-only Arabic heading: bold.
+    assert!(first_run_bold(&para("أولاً", vec![(10, bold.clone())])));
+    // w:bCs-only digit-led heading: bold.
+    assert!(first_run_bold(&para("1- ", vec![(3, bold_cs.clone())])));
+    // w:b present and off wins over w:bCs.
+    assert!(!first_run_bold(&para("x", vec![(1, off)])));
+    // Neither set: not bold.
+    assert!(!first_run_bold(&para("x", vec![(1, plain.clone())])));
+    // An empty run and a tab-only run are skipped; the next text run decides.
+    assert!(!first_run_bold(&para("\tx", vec![(0, bold.clone()), (1, bold.clone()), (1, plain.clone())])));
+    assert!(first_run_bold(&para("\tx", vec![(0, bold.clone()), (1, bold.clone()), (1, bold_cs)])));
+    // A run of only spaces counts as the first text run.
+    assert!(first_run_bold(&para(" x", vec![(1, bold), (1, plain)])));
+    // No runs: not bold.
+    assert!(!first_run_bold(&wordcraft_doc::Paragraph::new()));
+}
+
 /// DROP φ-gate (round 40 (c), rounds 38–39): pitch 39.785 (SA16 1.5× regular)
 /// drops only at phase ≤ 0.05. A 39.785 line in the drop zone (pitch remainder
 /// 0.065, ascent 0.05, descent 0.07, vmod 0.01) drops at phase 0.05 but floors

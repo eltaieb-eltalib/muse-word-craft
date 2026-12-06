@@ -331,6 +331,26 @@ pub(crate) fn grid_phase(v: f32) -> f64 {
     ((0.02 + jump) * 100.0).round() / 100.0
 }
 
+/// Whether the paragraph's first run with text is bold, read from the document
+/// runs exactly as the measured R1 rule reads it from the docx: the first run
+/// with a non-empty `w:t`, its `w:b` if present else its `w:bCs` (`w:b` present
+/// and off wins over `w:bCs`). Runs holding only a tab, break or object marker
+/// carry no `w:t` and are skipped; a run of only spaces counts — it is a `w:t`
+/// run. This is the R1 input, not the first laid-out cluster's script-resolved
+/// bold (see the emit site).
+pub(crate) fn first_run_bold(p: &Paragraph) -> bool {
+    let mut off = 0usize;
+    for r in &p.runs {
+        let text = p.text.get(off..off.saturating_add(r.len)).unwrap_or("");
+        off = off.saturating_add(r.len);
+        if text.is_empty() || text.chars().all(|c| matches!(c, '\t' | '\n' | '\u{000C}' | '\u{000E}' | '\u{FFFC}' | '\u{00AD}' | '\u{2011}')) {
+            continue;
+        }
+        return r.props.bold.or(r.props.bold_cs).unwrap_or(false);
+    }
+    false
+}
+
 /// The render-time baseline shift that puts a chunk's first baseline on Word's grid: the
 /// floor grid point below it, one step lower when it drops, one step higher when it
 /// ceilings. `v` is the chunk's first baseline in absolute (page) coordinates;
@@ -1016,16 +1036,16 @@ impl<'a> Flow<'a> {
                         // measured rule is paragraph-level: the docx first run's
                         // w:b/w:bCs, so a continuation chunk uses its paragraph's
                         // bold, not its own first line's) and the lines already
-                        // placed above this chunk on the page. The first text
-                        // cluster skips zero-width markers (bookmarks, comment
-                        // anchors), as the measured rule skips runs without text.
-                        let bold_first = self
-                            .pl
-                            .clusters
-                            .iter()
-                            .find(|c| matches!(c.kind, para::ClKind::Text | para::ClKind::Space))
-                            .and_then(|c| self.pl.styles.get(c.style as usize))
-                            .is_some_and(|st| st.rc.bold);
+                        // placed above this chunk on the page. Read from the
+                        // document runs, NOT from the first laid-out cluster's
+                        // script-resolved bold: a complex-script cluster resolves
+                        // bold from w:bCs only (so a w:b-only Arabic heading reads
+                        // non-bold) and a Latin cluster from w:b only (so a
+                        // w:bCs-only '1- ' lead reads non-bold) — the cluster
+                        // reading missed 26 ceilings Word makes (Round 40
+                        // diagnosis: thesis w:b-only headings and w:bCs-only
+                        // digit-led headings).
+                        let bold_first = first_run_bold(self.p);
                         let lines_above = lines_above_on_page(pb, v);
                         chunk_baseline_shift(v, first.height, first.text_asc, first.text_desc, allow_drop, bold_first, lines_above)
                     }
