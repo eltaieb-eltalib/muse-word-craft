@@ -332,17 +332,30 @@ pub(crate) fn grid_phase(v: f32) -> f64 {
 }
 
 /// The render-time baseline shift that puts a chunk's first baseline on Word's grid: the
-/// floor grid point below it, one step lower when it drops. `v` is the chunk's first
-/// baseline in absolute (page) coordinates; `pitch`, `asc` and `desc` are that line's
-/// height and text ascent/descent. `allow_drop` is false for a centered paragraph that
-/// Word floors (round 32). The shift is the same for every chunk of one paragraph
-/// (all its lines share the first baseline's grid offset), so the pitch chain stays
-/// intact across pages — which is why the snap must be per-placement, not a change to the
-/// shared `ParaLayout` (that would move lines already placed on the previous page).
+/// floor grid point below it, one step lower when it drops, one step higher when it
+/// ceilings. `v` is the chunk's first baseline in absolute (page) coordinates;
+/// `pitch`, `asc` and `desc` are that line's height and text ascent/descent.
+/// `allow_drop` is false for a centered paragraph that Word floors (round 32).
+/// `bold_first` is whether the paragraph's first run is bold, and `lines_above`
+/// how many lines are already placed above this chunk on the page — the two extra
+/// inputs of the R1 ceiling rule (round 40 (b)). The shift is the same for every
+/// chunk of one paragraph (all its lines share the first baseline's grid offset),
+/// so the pitch chain stays intact across pages — which is why the snap must be
+/// per-placement, not a change to the shared `ParaLayout` (that would move lines
+/// already placed on the previous page).
 ///
 /// Round 40 (a): the grid phase is `grid_phase(v)` — the phase at the chunk's absolute
 /// height — not the constant 0.02. The floor, and the `vmod` the DROP rule reads, are
 /// both computed at that phase.
+///
+/// Round 40 (b): R1 (rounds 38–39) — a bold chunk ceilings when its remainder is
+/// large and it sits past the first jump or near the top of the page: ceiling ⟺
+/// bold AND vmod > 0.0325 AND (φ > 0.035 OR lines_above ≤ 1). Measured TP 51,
+/// FP 9, FN 13 at the solved phase; clean inside bold pitch 39.902 (φ ≥ 0.05:
+/// vmod > 0.033, 0 errors; φ = 0.02: + lines ≤ 1, 0 errors). When the DROP rule
+/// and R1 fire together the target is the floor (the measured pipeline's
+/// conflict rule; no thesis chunk hits it — a dropping chunk's descent remainder
+/// sits in (0.05, 0.10) while a bold chunk's is 0.047).
 ///
 /// Round 32 tried an UPPER branch (leave the baseline at its natural position when
 /// `vmod > 0.10` and the paragraph's advance is nearly a multiple of the grid): it was
@@ -358,15 +371,52 @@ pub(crate) fn grid_phase(v: f32) -> f64 {
 /// grid — p50's 90.86, (90.86 − 0.02) / 0.12 = 757.0 — floored one step low (756), so the
 /// floor came out 90.74 and the drop pushed it to 90.62, a −0.24 shift where Word wants
 /// −0.12 (round 29 build B).
-pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32, allow_drop: bool) -> f32 {
+pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32, allow_drop: bool, bold_first: bool, lines_above: usize) -> f32 {
     let grid = f64::from(LINE_GRID);
     let phase = grid_phase(v);
     let v64 = f64::from(v);
     let k = ((v64 - phase) / grid + 1e-9).floor();
     let floor = k * grid + phase;
     let vmod = (v64 - floor) as f32;
-    let target = if allow_drop && first_baseline_drops(pitch, asc, desc, vmod) { floor - grid } else { floor };
+    let drop = allow_drop && first_baseline_drops(pitch, asc, desc, vmod);
+    // Round 40 (b): R1 ceiling rule (see the doc comment above).
+    let ceil = bold_first && vmod > 0.0325 && (phase > 0.035 || lines_above <= 1);
+    let target = if drop && ceil {
+        floor
+    } else if drop {
+        floor - grid
+    } else if ceil {
+        floor + grid
+    } else {
+        floor
+    };
     (target - v64) as f32
+}
+
+/// Lines already placed on the current page strictly above `v` (round 40 (b)):
+/// the count of `Placed::Lines` baselines on the page being built whose baseline
+/// sits more than 0.01 pt above `v`. The measured R1 rule (rounds 38–39) reads
+/// `lines_above` from Word's Tm baselines on the page — every text line counts,
+/// body and table alike — so this counts every placed line, whatever its story;
+/// footnote lines sit below the body area and never count (their baselines are
+/// below any body chunk's first baseline), and headers/footers live in separate
+/// item lists. The current chunk is not yet placed when this runs, so its own
+/// lines are excluded; lines of the same paragraph placed earlier on this page
+/// (a split around a float) are above it and count, as they should.
+fn lines_above_on_page(pb: &PageBuilder, v: f32) -> usize {
+    let Some(page) = pb.pages.last() else { return 0 };
+    let mut n = 0;
+    for it in &page.items {
+        if let Placed::Lines { para, l0, l1, y, .. } = it {
+            let Some(first) = para.lines.get(*l0) else { continue };
+            for line in para.lines.get(*l0..*l1).into_iter().flatten() {
+                if y + (line.baseline - first.top) < v - 0.01 {
+                    n += 1;
+                }
+            }
+        }
+    }
+    n
 }
 
 /// Whether a table cell's first baseline drops one grid step below the floor (round 30).
@@ -955,7 +1005,22 @@ impl<'a> Flow<'a> {
                         } else {
                             true
                         };
-                        chunk_baseline_shift(v, first.height, first.text_asc, first.text_desc, allow_drop)
+                        // Round 40 (b): R1 reads the PARAGRAPH's first run bold (the
+                        // measured rule is paragraph-level: the docx first run's
+                        // w:b/w:bCs, so a continuation chunk uses its paragraph's
+                        // bold, not its own first line's) and the lines already
+                        // placed above this chunk on the page. The first text
+                        // cluster skips zero-width markers (bookmarks, comment
+                        // anchors), as the measured rule skips runs without text.
+                        let bold_first = self
+                            .pl
+                            .clusters
+                            .iter()
+                            .find(|c| matches!(c.kind, para::ClKind::Text | para::ClKind::Space))
+                            .and_then(|c| self.pl.styles.get(c.style as usize))
+                            .is_some_and(|st| st.rc.bold);
+                        let lines_above = lines_above_on_page(pb, v);
+                        chunk_baseline_shift(v, first.height, first.text_asc, first.text_desc, allow_drop, bold_first, lines_above)
                     }
                     _ => 0.0,
                 }
