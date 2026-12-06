@@ -1,0 +1,22 @@
+=== phase histogram (Word body-area baselines, 70<y<640) ===
+  n=1264: {0.0: 7, 0.02: 439, 0.05: 412, 0.07: 316, 0.1: 90}
+
+=== jump-position intervals (staircase increases per page) ===
+  jump 1: n=46 pages; last-old y in [80.64..248.90], first-new y in [85.22..267.41] -> jump position in (248.90, 85.22]  <-- EMPTY/INVERTED
+  jump 2: n=44 pages; last-old y in [226.34..418.37], first-new y in [255.53..444.55] -> jump position in (418.37, 255.53]  <-- EMPTY/INVERTED
+  jump 3: n=32 pages; last-old y in [402.17..585.55], first-new y in [424.87..603.22] -> jump position in (585.55, 424.87]  <-- EMPTY/INVERTED
+  jump 4: n=5 pages; last-old y in [568.51..582.91], first-new y in [590.62..603.34] -> jump position in (582.91, 590.62]
+
+=== 2D scan (origin, T): fraction of body-area baselines whose phase matches the model ===
+  origin=83.5 T=167.5: 1257/1264 = 0.9945
+  origin=83.0 T=168.0: 1257/1264 = 0.9945
+  origin=82.5 T=168.0: 1256/1264 = 0.9937
+  origin=82.0 T=168.5: 1256/1264 = 0.9937
+  origin=81.5 T=168.5: 1256/1264 = 0.9937
+  origin=80.5 T=169.0: 1256/1264 = 0.9937
+  origin=82.0 T=168.0: 1255/1264 = 0.9929
+  origin=81.0 T=168.5: 1255/1264 = 0.9929
+  origin=80.0 T=169.0: 1255/1264 = 0.9929
+  origin=84.0 T=167.0: 1254/1264 = 0.9921
+  SM model (83.5, 167.5): ['1257/1264 = 0.9945']
+  SM model (83.5, 167.5) exact: 1257/1264 = 0.9945

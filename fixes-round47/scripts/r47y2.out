@@ -1,0 +1,6 @@
+rows: 479
+keys of row 0: ['anchor_err', 'anchor_y', 'asc', 'at_top', 'block', 'carry', 'desc', 'drift', 'dy', 'keep_lines', 'keep_next', 'kind', 'l0', 'l1', 'lead', 'lines', 'match', 'notes', 'page', 'pitch', 'prev', 'prev_kind', 'sa', 'sb', 'shift', 'text', 'tm_anchor_err', 'tm_drift', 'tm_dy', 'tm_dy_last', 'tm_dys', 'tm_nmatched', 'v', 'y']
+matched (tm_dy not None): 313 of 479
+tm_dy range: -0.036 .. 0.504
+sample matched row tm_dys: blk121 not matched
+anchor_err dist (matched): [(0.3, 99), (-0.0, 81), (0.2, 72), (0.4, 31), (-0.1, 17), (0.1, 13)]

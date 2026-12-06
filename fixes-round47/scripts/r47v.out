@@ -1,0 +1,31 @@
+--- dump p7: 2 chunks, blocks 30..32
+    blk30 v=86.9 'List of Tables' -> WC pages [5, 6]
+    blk32 v=406.2 text='' (short)
+--- dump p8: 21 chunks, blocks 33..53
+    blk33 v=85.1 text='' (short)
+    blk34 v=103.6 text='' (short)
+    blk35 v=122.1 text='' (short)
+--- dump p12: 21 chunks, blocks 80..100
+    blk80 v=85.1 text='' (short)
+    blk81 v=103.6 text='' (short)
+    blk82 v=122.1 text='' (short)
+--- dump p32: 8 chunks, blocks 262..270
+    blk262 v=85.1 'control: only 12.9% reported' -> WC pages [31]
+    blk263 v=220.2 '4.5 Reliability of the Knowl' -> WC pages [31]
+    blk264 v=238.7 'The internal consistency of ' -> WC pages [22, 31]
+--- dump p33: 6 chunks, blocks 271..277
+    blk271 v=85.1 'Table 4.12: Pearson correlat' -> WC pages [32]
+    blk273 v=179.2 text='' (short)
+    blk274 v=199.7 'There was a moderate, statis' -> WC pages [32]
+--- dump p45: 23 chunks, blocks 374..396
+    blk374 v=85.1 'Appendix A: Adopted Structur' -> WC pages [44]
+    blk375 v=103.6 'Knowledge and Attitudes of N' -> WC pages [1, 4, 38, 44]
+    blk376 v=140.6 text='Structured Questionnaire' (short)
+--- dump p46: 26 chunks, blocks 397..422
+    blk397 v=85.1 'Q4. Have you ever attended f' -> WC pages [45]
+    blk398 v=125.1 '○ A. Yes, within the past 12' -> WC pages [45]
+    blk399 v=145.6 '○ B. * Yes, more than a year' -> WC pages [45]
+--- dump p49: 16 chunks, blocks 471..486
+    blk471 v=85.1 'Q18. Which tool do you routi' -> WC pages [48]
+    blk472 v=125.1 '○ A. Visual Analog Scale (VA' -> WC pages [48]
+    blk473 v=145.6 '○ B. Behavioral Pain Scale (' -> WC pages [48]

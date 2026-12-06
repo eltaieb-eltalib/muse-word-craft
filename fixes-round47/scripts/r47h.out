@@ -1,0 +1,6 @@
+SM: r61 first-line Tm-exact |dy0|<=0.005: 114/275 = 0.4145
+  all-lines-exact (r61 first line + v3.1b non-first): 682/1088 = 0.6268
+  v3.1b non-first: 806/813
+doc2: r61 first-line Tm-exact |dy0|<=0.005: 105/337 = 0.3116
+  all-lines-exact (r61 first line + v3.1b non-first): 366/883 = 0.4145
+  v3.1b non-first: 517/546

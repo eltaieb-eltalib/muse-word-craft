@@ -1,0 +1,14 @@
+SM +2 chunks: 6
+  p1 blk4 vmod=0.0590 shift=-0.0890 dy0=-0.270 pitch=26.602 phi=0.05
+  p1 blk10 vmod=0.0980 shift=-0.0580 dy0=-0.200 pitch=26.602 phi=0.1
+  p77 blk182 vmod=0.0790 shift=-0.0790 dy0=-0.240 pitch=30.592 phi=0.02
+  p77 blk184 vmod=0.1100 shift=-0.0200 dy0=-0.150 pitch=30.592 phi=0.05
+  p77 blk186 vmod=0.0460 shift=-0.0060 dy0=-0.200 pitch=30.592 phi=0.1
+  p78 blk193 vmod=0.0240 shift=-0.1040 dy0=-0.320 pitch=30.592 phi=0.1
+  r61 first-line |dy0|<=0.06: 201/275 = 0.7309
+  by true dec: {-1: (47, 59), 0: (132, 146), 1: (22, 64), 2: (0, 6)}
+  |dy0| distribution: <=0.06: 201, (0.06,0.12]: 49, >0.12: 25
+doc2 +2 chunks: 10
+Traceback (most recent call last):
+  File "<stdin>", line 10, in <module>
+KeyError: 'shift'

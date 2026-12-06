@@ -1,0 +1,24 @@
+===== SM: 1088 lines, 813 non-first =====
+G5 fires on 20 non-first lines
+  bold=True: fires=0 TP(n=+1)=0 FP=0 (n dist {}; pitches {})
+  bold=False: fires=20 TP(n=+1)=19 FP=1 (n dist {1: 19, 2: 1}; pitches {26.523: 9, 30.502: 11})
+  G5 misses 14 true ceilings (n=+1, G5 silent); bold split {True: 3, False: 11}; pitches {59.854: 1, 39.785: 10, 39.902: 1, 30.592: 1, 20.97: 1}
+  pitch 26.523: non-first=15 G5 fires=9 TP=8 FP=1 n dist {0: 6, 1: 8, 2: 1} bold=0
+  pitch 26.602: non-first=0 G5 fires=0 TP=0 FP=0 n dist {} bold=0
+  v3.1 baseline: 806/813 = 0.9914 errors=7 fixed-vs-r61=292 regressed-vs-r61=2
+  v3.1 G5 AND NOT bold: 806/813 = 0.9914 errors=7 fixed-vs-r61=292 regressed-vs-r61=2
+    newly fixed by the bold exclusion: 0
+    newly broken by the bold exclusion: 0
+===== doc2: 883 lines, 546 non-first =====
+G5 fires on 32 non-first lines
+  bold=True: fires=2 TP(n=+1)=0 FP=2 (n dist {0: 2}; pitches {26.523: 2})
+  bold=False: fires=30 TP(n=+1)=30 FP=0 (n dist {1: 30}; pitches {53.047: 4, 33.154: 7, 26.523: 11, 30.502: 8})
+  G5 misses 15 true ceilings (n=+1, G5 silent); bold split {True: 9, False: 6}; pitches {26.602: 6, 39.785: 6, 39.902: 3}
+  pitch 26.523: non-first=19 G5 fires=13 TP=11 FP=2 n dist {1: 11, 0: 7, -1: 1} bold=3
+  pitch 26.602: non-first=37 G5 fires=0 TP=0 FP=0 n dist {1: 6, 0: 16, -2: 5, -1: 10} bold=37
+  v3.1 baseline: 515/546 = 0.9432 errors=31 fixed-vs-r61=202 regressed-vs-r61=3
+  v3.1 G5 AND NOT bold: 517/546 = 0.9469 errors=29 fixed-vs-r61=203 regressed-vs-r61=2
+    newly fixed by the bold exclusion: 2
+      FIX p19 blk96 k1 n=+0 pitch=26.523 vp=0.1470 bold=True
+      FIX p19 blk97 k1 n=+0 pitch=26.523 vp=0.1139 bold=True
+    newly broken by the bold exclusion: 0

@@ -1,0 +1,16 @@
+===== SM =====
+  pitch 39.785 phi 0.02: bold vmod mean=0.0653 (n=2) vs non-bold mean=0.0568 (n=182) diff=+0.0085
+  bold G5-firing lines: 0: 
+  v3.1[plain delta=0]: 806/813 errors=7 regr-vs-r61=2
+  v3.1[not_bold delta=0]: 806/813 errors=7 regr-vs-r61=2
+  v3.1[adjusted delta=0.06]: 806/813 errors=7 regr-vs-r61=2
+  v3.1[adjusted delta=0.08]: 806/813 errors=7 regr-vs-r61=2
+  v3.1[adjusted delta=0.1]: 806/813 errors=7 regr-vs-r61=2
+===== doc2 =====
+  pitch 26.523 phi 0.05: bold vmod mean=0.0639 (n=3) vs non-bold mean=0.0379 (n=5) diff=+0.0260
+  bold G5-firing lines: 2: p19 blk96 k1 n=+0 vp=0.1470 pitch=26.523, p19 blk97 k1 n=+0 vp=0.1139 pitch=26.523
+  v3.1[plain delta=0]: 515/546 errors=31 regr-vs-r61=3
+  v3.1[not_bold delta=0]: 517/546 errors=29 regr-vs-r61=2
+  v3.1[adjusted delta=0.06]: 517/546 errors=29 regr-vs-r61=2
+  v3.1[adjusted delta=0.08]: 517/546 errors=29 regr-vs-r61=2
+  v3.1[adjusted delta=0.1]: 517/546 errors=29 regr-vs-r61=2

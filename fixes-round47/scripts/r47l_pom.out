@@ -1,0 +1,139 @@
+POM: chunks=313 lines=928 (first=313, non-first=615)
+  dec distribution (chunks): Counter({-2: 119, 0: 84, -3: 71, -1: 22, 1: 14, -4: 3})
+  n distribution (lines): Counter({-2: 576, -3: 130, 0: 106, -1: 95, 1: 18, -4: 3})
+  pitch values (chunks): Counter({18.513: 278, 21.158: 21, 15.869: 13, 23.803: 1})
+  max |resid|: 0.019873; non-grid lines (|resid|>0.002): 2
+
+=== (a) phase model (83.5, 167.5) ===
+  chunk first lines: 312/313 = 0.9968 (SM: 269/269; doc2: 336/337)
+    MISS p5 blk27 v=83.203 pred_phi=0.02 word_phi=0.0 dec=-3
+  misses by dec: Counter({-3: 1})
+  matched-body Word baselines: 863/864 = 0.9988
+  body phase misses: 1 (first 10: [(5, 82.8, 0.0, 0.02)])
+
+=== (b) keepNext ceilings: bold & keepNext & la=0 & k==1 ===
+  candidates: 4
+    p45 blk397 k1 n=-1 v31b=0 pitch=18.513 vp=0.0237 vmod=0.0037 dec=+0 text='Q4. Have you ever attended for'
+    p46 blk423 k1 n=-1 v31b=0 pitch=18.513 vp=0.0237 vmod=0.0037 dec=+0 text='Q9. Which pharmacological appr'
+    p47 blk445 k1 n=-1 v31b=0 pitch=18.513 vp=0.0237 vmod=0.0037 dec=+0 text='Q13. How likely do you think i'
+    p48 blk471 k1 n=-1 v31b=0 pitch=18.513 vp=0.0237 vmod=0.0037 dec=+0 text='Q18. Which tool do you routine'
+  TP (true ceilings)=0 FP=4
+  chunks with keepNext=True: 110/313; keepLines: 0; widowControl: 0
+  bold & keepNext & k==1 (any la): 19; n dist {0: 11, -1: 4, 1: 4}; n' dist {0: 10, -1: 5, 1: 4}
+
+=== (c) v3.1b per-line exactness on POM ===
+  r61 per-chunk (predict dec for every line): 699/928 = 0.7532 (SM: 630/1089; doc2: 653/883)
+  v3.1b non-first: 20/615 = 0.0325 (SM: 806/813; doc2: 517/546)
+  v3.1b errors (595):
+    p1 blk7 k2 true n=-1 v31b=+0 r61dec=+0 pitch=23.803 vp=0.0517 vmod=0.0017 phi=0.05 bold=True la=4 tab=False bands=False
+    p2 blk22 k1 true n=-2 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0619 vmod=0.0419 phi=0.02 bold=False la=1 tab=False bands=False
+    p2 blk22 k2 true n=-2 v31b=+1 r61dec=-3 pitch=18.513 vp=0.0954 vmod=0.0754 phi=0.02 bold=False la=1 tab=False bands=False
+    p2 blk22 k3 true n=-2 v31b=+1 r61dec=-3 pitch=18.513 vp=0.1288 vmod=0.1088 phi=0.02 bold=False la=1 tab=False bands=False
+    p2 blk22 k4 true n=-3 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0422 vmod=0.0222 phi=0.02 bold=False la=1 tab=False bands=False
+    p3 blk24 k1 true n=-2 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0619 vmod=0.0419 phi=0.02 bold=False la=1 tab=False bands=False
+    p3 blk24 k2 true n=-2 v31b=+1 r61dec=-3 pitch=18.513 vp=0.0954 vmod=0.0754 phi=0.02 bold=False la=1 tab=False bands=False
+    p3 blk24 k3 true n=-2 v31b=+1 r61dec=-3 pitch=18.513 vp=0.1288 vmod=0.1088 phi=0.02 bold=False la=1 tab=False bands=False
+    p3 blk24 k4 true n=-3 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0422 vmod=0.0222 phi=0.02 bold=False la=1 tab=False bands=False
+    p3 blk24 k5 true n=-2 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0757 vmod=0.0557 phi=0.02 bold=False la=1 tab=False bands=False
+    p3 blk24 k6 true n=-2 v31b=+1 r61dec=-3 pitch=18.513 vp=0.1091 vmod=0.0891 phi=0.02 bold=False la=1 tab=False bands=False
+    p3 blk24 k7 true n=-3 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0225 vmod=0.0025 phi=0.02 bold=False la=1 tab=False bands=False
+    p3 blk24 k8 true n=-2 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0559 vmod=0.0059 phi=0.05 bold=False la=1 tab=False bands=False
+    p4 blk26 k1 true n=-2 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0619 vmod=0.0419 phi=0.02 bold=False la=1 tab=False bands=False
+    p4 blk26 k2 true n=-2 v31b=+1 r61dec=-3 pitch=18.513 vp=0.0954 vmod=0.0754 phi=0.02 bold=False la=1 tab=False bands=False
+    p4 blk26 k3 true n=-2 v31b=+1 r61dec=-3 pitch=18.513 vp=0.1288 vmod=0.1088 phi=0.02 bold=False la=1 tab=False bands=False
+    p4 blk26 k4 true n=-3 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0422 vmod=0.0222 phi=0.02 bold=False la=1 tab=False bands=False
+    p4 blk26 k5 true n=-2 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0757 vmod=0.0557 phi=0.02 bold=False la=1 tab=False bands=False
+    p4 blk26 k6 true n=-2 v31b=+1 r61dec=-3 pitch=18.513 vp=0.1091 vmod=0.0891 phi=0.02 bold=False la=1 tab=False bands=False
+    p4 blk26 k7 true n=-3 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0225 vmod=0.0025 phi=0.02 bold=False la=1 tab=False bands=False
+    p4 blk26 k8 true n=-2 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0559 vmod=0.0059 phi=0.05 bold=False la=1 tab=False bands=False
+    p4 blk26 k9 true n=-2 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0894 vmod=0.0394 phi=0.05 bold=False la=1 tab=False bands=False
+    p4 blk26 k10 true n=-2 v31b=+1 r61dec=-3 pitch=18.513 vp=0.1228 vmod=0.0728 phi=0.05 bold=False la=1 tab=False bands=False
+    p4 blk26 k11 true n=-2 v31b=+1 r61dec=-3 pitch=18.513 vp=0.1562 vmod=0.1062 phi=0.05 bold=False la=1 tab=False bands=False
+    p4 blk26 k12 true n=-2 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0697 vmod=0.0197 phi=0.05 bold=False la=1 tab=False bands=False
+    p4 blk26 k13 true n=-2 v31b=+1 r61dec=-3 pitch=18.513 vp=0.1031 vmod=0.0531 phi=0.05 bold=False la=1 tab=False bands=False
+    p4 blk26 k14 true n=-2 v31b=+1 r61dec=-3 pitch=18.513 vp=0.1365 vmod=0.0865 phi=0.05 bold=False la=1 tab=False bands=False
+    p4 blk26 k15 true n=-2 v31b=+1 r61dec=-3 pitch=18.513 vp=0.1699 vmod=0.1199 phi=0.05 bold=False la=1 tab=False bands=False
+    p4 blk26 k16 true n=-2 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0834 vmod=0.0334 phi=0.05 bold=False la=1 tab=False bands=False
+    p4 blk26 k17 true n=-2 v31b=+1 r61dec=-3 pitch=18.513 vp=0.1168 vmod=0.0468 phi=0.07 bold=False la=1 tab=False bands=False
+    p4 blk26 k18 true n=-2 v31b=+1 r61dec=-3 pitch=18.513 vp=0.1502 vmod=0.0802 phi=0.07 bold=False la=1 tab=False bands=False
+    p8 blk57 k1 true n=-2 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0536 vmod=0.0336 phi=0.02 bold=False la=3 tab=False bands=False
+    p8 blk57 k2 true n=-2 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0870 vmod=0.0670 phi=0.02 bold=False la=3 tab=False bands=False
+    p8 blk57 k3 true n=-2 v31b=+1 r61dec=-3 pitch=18.513 vp=0.1204 vmod=0.1004 phi=0.02 bold=False la=3 tab=False bands=False
+    p8 blk57 k4 true n=-3 v31b=+0 r61dec=-3 pitch=18.513 vp=0.0339 vmod=0.0139 phi=0.02 bold=False la=3 tab=False bands=False
+    p8 blk58 k1 true n=-2 v31b=+1 r61dec=-2 pitch=18.513 vp=0.1407 vmod=0.0907 phi=0.05 bold=False la=8 tab=False bands=False
+    p8 blk58 k2 true n=-2 v31b=+0 r61dec=-2 pitch=18.513 vp=0.0541 vmod=0.0041 phi=0.05 bold=False la=8 tab=False bands=False
+    p8 blk59 k1 true n=-2 v31b=+1 r61dec=-2 pitch=18.513 vp=0.1610 vmod=0.1110 phi=0.05 bold=False la=11 tab=False bands=False
+    p8 blk59 k2 true n=-2 v31b=+0 r61dec=-2 pitch=18.513 vp=0.0744 vmod=0.0244 phi=0.05 bold=False la=11 tab=False bands=False
+    p8 blk59 k3 true n=-2 v31b=+1 r61dec=-2 pitch=18.513 vp=0.1079 vmod=0.0579 phi=0.05 bold=False la=11 tab=False bands=False
+  v3.1b RELATIVE (n' = n - dec, the honest test: v3.1 predicts the delta from the chunk first line):
+  v3.1b non-first (relative): 258/615 = 0.4195; no-decision baseline (predict 0 for every line): 386/615 = 0.6276
+  n' distribution: {0: 386, -1: 76, 1: 153}
+    REL-ERR p1 blk7 k2 true n'=-1 (n=-1 dec=+0) v31b=+0 pitch=23.803 vp=0.0517 vmod=0.0017 phi=0.05 bold=True la=4 bands=False
+    REL-ERR p2 blk22 k1 true n'=+1 (n=-2 dec=-3) v31b=+0 pitch=18.513 vp=0.0619 vmod=0.0419 phi=0.02 bold=False la=1 bands=False
+    REL-ERR p3 blk24 k1 true n'=+1 (n=-2 dec=-3) v31b=+0 pitch=18.513 vp=0.0619 vmod=0.0419 phi=0.02 bold=False la=1 bands=False
+    REL-ERR p3 blk24 k5 true n'=+1 (n=-2 dec=-3) v31b=+0 pitch=18.513 vp=0.0757 vmod=0.0557 phi=0.02 bold=False la=1 bands=False
+    REL-ERR p3 blk24 k8 true n'=+1 (n=-2 dec=-3) v31b=+0 pitch=18.513 vp=0.0559 vmod=0.0059 phi=0.05 bold=False la=1 bands=False
+    REL-ERR p4 blk26 k1 true n'=+1 (n=-2 dec=-3) v31b=+0 pitch=18.513 vp=0.0619 vmod=0.0419 phi=0.02 bold=False la=1 bands=False
+    REL-ERR p4 blk26 k5 true n'=+1 (n=-2 dec=-3) v31b=+0 pitch=18.513 vp=0.0757 vmod=0.0557 phi=0.02 bold=False la=1 bands=False
+    REL-ERR p4 blk26 k8 true n'=+1 (n=-2 dec=-3) v31b=+0 pitch=18.513 vp=0.0559 vmod=0.0059 phi=0.05 bold=False la=1 bands=False
+    REL-ERR p4 blk26 k9 true n'=+1 (n=-2 dec=-3) v31b=+0 pitch=18.513 vp=0.0894 vmod=0.0394 phi=0.05 bold=False la=1 bands=False
+    REL-ERR p4 blk26 k12 true n'=+1 (n=-2 dec=-3) v31b=+0 pitch=18.513 vp=0.0697 vmod=0.0197 phi=0.05 bold=False la=1 bands=False
+    REL-ERR p4 blk26 k16 true n'=+1 (n=-2 dec=-3) v31b=+0 pitch=18.513 vp=0.0834 vmod=0.0334 phi=0.05 bold=False la=1 bands=False
+    REL-ERR p8 blk57 k1 true n'=+1 (n=-2 dec=-3) v31b=+0 pitch=18.513 vp=0.0536 vmod=0.0336 phi=0.02 bold=False la=3 bands=False
+    REL-ERR p8 blk57 k2 true n'=+1 (n=-2 dec=-3) v31b=+0 pitch=18.513 vp=0.0870 vmod=0.0670 phi=0.02 bold=False la=3 bands=False
+    REL-ERR p8 blk58 k1 true n'=+0 (n=-2 dec=-2) v31b=+1 pitch=18.513 vp=0.1407 vmod=0.0907 phi=0.05 bold=False la=8 bands=False
+    REL-ERR p8 blk59 k1 true n'=+0 (n=-2 dec=-2) v31b=+1 pitch=18.513 vp=0.1610 vmod=0.1110 phi=0.05 bold=False la=11 bands=False
+    REL-ERR p8 blk59 k3 true n'=+0 (n=-2 dec=-2) v31b=+1 pitch=18.513 vp=0.1079 vmod=0.0579 phi=0.05 bold=False la=11 bands=False
+    REL-ERR p8 blk59 k4 true n'=+0 (n=-2 dec=-2) v31b=+1 pitch=18.513 vp=0.1413 vmod=0.0913 phi=0.05 bold=False la=11 bands=False
+    REL-ERR p8 blk60 k2 true n'=+0 (n=-2 dec=-2) v31b=+1 pitch=18.513 vp=0.1084 vmod=0.0384 phi=0.07 bold=False la=18 bands=False
+    REL-ERR p8 blk60 k3 true n'=+0 (n=-2 dec=-2) v31b=+1 pitch=18.513 vp=0.1419 vmod=0.0719 phi=0.07 bold=False la=18 bands=False
+    REL-ERR p8 blk61 k2 true n'=+0 (n=-2 dec=-2) v31b=+1 pitch=18.513 vp=0.1090 vmod=0.0090 phi=0.10 bold=False la=24 bands=False
+    REL-ERR p8 blk61 k3 true n'=+0 (n=-2 dec=-2) v31b=+1 pitch=18.513 vp=0.1424 vmod=0.0424 phi=0.10 bold=False la=24 bands=False
+    REL-ERR p9 blk62 k1 true n'=-1 (n=-3 dec=-2) v31b=+0 pitch=18.513 vp=0.0237 vmod=0.0037 phi=0.02 bold=False la=0 bands=False
+    REL-ERR p9 blk62 k4 true n'=+0 (n=-2 dec=-2) v31b=+1 pitch=18.513 vp=0.1240 vmod=0.1040 phi=0.02 bold=False la=0 bands=False
+    REL-ERR p9 blk63 k1 true n'=+0 (n=-2 dec=-2) v31b=+1 pitch=18.513 vp=0.1109 vmod=0.0909 phi=0.02 bold=False la=5 bands=False
+    REL-ERR p9 blk63 k2 true n'=-1 (n=-3 dec=-2) v31b=+0 pitch=18.513 vp=0.0243 vmod=0.0043 phi=0.02 bold=False la=5 bands=False
+  v3.1b fixed vs r61 (non-first): 3; regressed vs r61: 369
+  error pages: Counter({38: 30, 16: 28, 15: 26, 17: 26, 9: 25, 13: 25, 14: 25, 18: 25, 22: 24, 12: 23, 8: 22, 31: 21, 21: 20, 40: 20, 41: 20, 34: 19, 4: 18, 19: 18, 25: 18, 32: 18, 36: 17, 42: 16, 33: 15, 28: 14, 39: 14, 29: 12, 10: 11, 26: 11, 3: 8, 30: 7, 2: 4, 44: 3, 47: 3, 27: 2, 45: 2, 46: 2, 1: 1, 23: 1, 48: 1})
+  error pitches: Counter({18.513: 594, 23.803: 1})
+
+=== (d) r61 first-line Tm-exactness ===
+  |dy0|<=0.005: 4/313 = 0.0128 (SM: 114/275; doc2: 105/337)
+  honest v3.1b total with r61 first lines: 24/928 = 0.0259
+  missed ceilings on POM (true n'=+1, v3.1b != +1): 43
+    p2 blk22 k1 v31b=0 pitch=18.513 vp=0.0619 bold=False dec=-3 la=1
+    p3 blk24 k1 v31b=0 pitch=18.513 vp=0.0619 bold=False dec=-3 la=1
+    p3 blk24 k5 v31b=0 pitch=18.513 vp=0.0757 bold=False dec=-3 la=1
+    p3 blk24 k8 v31b=0 pitch=18.513 vp=0.0559 bold=False dec=-3 la=1
+    p4 blk26 k1 v31b=0 pitch=18.513 vp=0.0619 bold=False dec=-3 la=1
+    p4 blk26 k5 v31b=0 pitch=18.513 vp=0.0757 bold=False dec=-3 la=1
+    p4 blk26 k8 v31b=0 pitch=18.513 vp=0.0559 bold=False dec=-3 la=1
+    p4 blk26 k9 v31b=0 pitch=18.513 vp=0.0894 bold=False dec=-3 la=1
+    p4 blk26 k12 v31b=0 pitch=18.513 vp=0.0697 bold=False dec=-3 la=1
+    p4 blk26 k16 v31b=0 pitch=18.513 vp=0.0834 bold=False dec=-3 la=1
+    p8 blk57 k1 v31b=0 pitch=18.513 vp=0.0536 bold=False dec=-3 la=3
+    p8 blk57 k2 v31b=0 pitch=18.513 vp=0.0870 bold=False dec=-3 la=3
+    p10 blk70 k1 v31b=0 pitch=18.513 vp=0.0709 bold=False dec=-3 la=5
+    p15 blk124 k1 v31b=0 pitch=18.513 vp=0.0643 bold=False dec=-3 la=6
+    p15 blk124 k5 v31b=0 pitch=18.513 vp=0.0780 bold=False dec=-3 la=6
+    p15 blk124 k8 v31b=0 pitch=18.513 vp=0.0583 bold=False dec=-3 la=6
+    p15 blk124 k9 v31b=0 pitch=18.513 vp=0.0917 bold=False dec=-3 la=6
+    p16 blk130 k1 v31b=0 pitch=18.513 vp=0.0643 bold=False dec=-3 la=6
+    p16 blk130 k5 v31b=0 pitch=18.513 vp=0.0780 bold=False dec=-3 la=6
+    p16 blk130 k8 v31b=0 pitch=18.513 vp=0.0583 bold=False dec=-3 la=6
+  +2 first-line chunks on POM: 0
+
+=== (e) anchor populations: what distinguishes exact vs offset chunks? ===
+  exact (|dy0|<=0.06): 59; offset: 254 (of 313 matched)
+  offset dy0: median 0.315, range 0.061..0.504
+  pitch: exact={23.803: 1, 21.158: 18, 18.513: 40} offset={15.869: 13, 18.513: 238, 21.158: 3}
+  at_top: exact={False: 51, True: 8} offset={False: 227, True: 27}
+  sb>0: exact={False: 56, True: 3} offset={False: 249, True: 5}
+  sa>0: exact={True: 24, False: 35} offset={True: 195, False: 59}
+  keepNext: exact={False: 40, True: 19} offset={False: 163, True: 91}
+  bold_ex: exact={True: 56, False: 3} offset={False: 212, True: 42}
+  size: exact={None: 59} offset={None: 254}
+  lines_above==0: exact={False: 45, True: 14} offset={False: 226, True: 28}
+  is_continuation: exact={False: 58, True: 1} offset={False: 244, True: 10}
+  first-chunk-on-page: exact=15/59; offset=32/254
+  PURE phase test (grid_phase(word_first) vs phase(word_first)): 312/313 = 0.9968

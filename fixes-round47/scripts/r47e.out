@@ -1,0 +1,17 @@
+numId 7 -> abstractNumId 0
+numId 10 -> abstractNumId 3
+abstract 0: fmt=bullet lvlText='-'
+abstract 1: fmt=decimal lvlText='%1.'
+abstract 2: fmt=decimal lvlText='%1.'
+abstract 3: fmt=decimal lvlText='%1.'
+abstract 4: fmt=bullet lvlText='\uf0b7'
+abstract 5: fmt=bullet lvlText='\uf0b7'
+abstract 6: fmt=bullet lvlText='\uf0b7'
+abstract 7: fmt=decimal lvlText='%1.'
+abstract 8: fmt=decimal lvlText='%1.'
+abstract 9: fmt=decimal lvlText='%1.'
+abstract 10: fmt=decimal lvlText='%1.'
+abstract 11: fmt=decimal lvlText='%1.'
+abstract 12: fmt=decimal lvlText='%1.'
+abstract 13: fmt=decimal lvlText='%1.'
+abstract 14: fmt=decimal lvlText='%1.'

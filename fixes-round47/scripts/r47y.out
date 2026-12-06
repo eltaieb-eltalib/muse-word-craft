@@ -1,0 +1,6 @@
+tm_table rows: 479
+dy None: 479
+dec dist: Counter()
+Traceback (most recent call last):
+  File "<stdin>", line 8, in <module>
+ValueError: min() iterable argument is empty

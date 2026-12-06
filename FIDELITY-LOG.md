@@ -5,6 +5,64 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 47: 26.6 pitch family ("G5 AND NOT bold" + 26.602 rule), POM third document, +2 vs +1 headings — measurement-only, NO engine change
+
+Report: `fixes-round47.md`. **No engine code changed: no candidate rule
+is clean, and the third-document results refute the doc2-only keepNext
+rule and bound v3.1 to phase-snapped anchors, so per the round rule this
+was measurement-only; r61 numbers stand (mean SSIM 0.9821 at 150 dpi,
+0.9829 at 300 dpi, min 0.9626 p91, 100 pp, 0 pages regressed).**
+Step 1 (26.6 pitch family, `fixes-round47/scripts/r47a/b/c.py`):
+**"G5 AND NOT bold" is a CLEAN cross-document refinement (v3.1b)** —
+G5 on non-bold fires 50×, 50 ceilings (49× +1, 1× +2); on bold 2×,
+0 ceilings; doc2 515→517/546 (fixes blk96/97 k1, breaks nothing), SM
+unchanged 806/813 — but it cannot ship alone (needs the per-line
+layer; fixes neither blk174 nor blk192), so it is banked as v3.1b.
+**No 26.602 rule exists**: doc2's 37 non-first 26.602 lines (6
+ceilings, 16 floors, 10 drops, 5 double-drops) overlap completely on
+vp/vmod/φ/dec/k/la/dvp; best gate 17/37 vs 16/37 all-zero baseline;
+forcing the DROP bands open scores 14/37 — WORSE. The error
+paragraphs are bold + numbered + space_after 160, but only bold has
+a vertical mechanism (pitch 26.602 vs 26.523, descent only). Two
+corrections: SM has TWO chunks at 26.602, not seven (both +2
+headings; zero non-first 26.602 lines); the "projected totals"
+1061/1088 and 852/883 overstate any shippable engine — honest
+v3.1b totals with r61 first lines are SM 920/1088 (84.6%), doc2
+622/883 (70.5%); first lines, not non-first lines, are the
+bottleneck (r61 Tm-exact 41.5% SM / 31.2% doc2). Step 3 (+2 vs +1
+headings, `r47d/e/g.py`): 16 +2 vs 115 +1 bold headings, both
+documents — **no single feature, no pair (22,366 tested, 0 clean),
+no inter-chunk gap separates them**; the +2 phenomenon is still
+unexplained. Step 2 (third document: POM thesis v5, TNR 14, docx md5
+`e7a5bbfa…`, Word PDF 48 pp md5 `9b034af0…`,
+`fixes-round47/scripts/r47k/l.py`, `tm_extract/match2.py`,
+`r46e_build.py`): the pipeline exposed **two instrument bugs**
+(the anchor dump's `page` is the LOGICAL number — POM's sections
+restart numbering, so dump p1 held the dedication AND the Ch1 body;
+Word emits Tm baselines for empty paragraphs — 153 dropped by a
+bbox visibility filter), both fixed; 313/479 chunks matched, 928
+lines, 0 line-count mismatches (569 table-cell paragraphs remain
+unmeasured — no ANCHOR-CELL dump). **Phase model CONFIRMED on the
+third document with the SAME (83.5, 167.5)**: chunk first lines
+312/313 = 99.68%, body baselines 863/864 = 99.88%, 2D scan joint-top
+1257/1264 = 99.45%. **keepNext-ceiling rule REFUTED**: 4 POM
+candidates (Q4/Q9/Q13/Q18), TP=0 FP=4 — all floors. **v3.1b FAILS
+on POM**: relative 258/615 = 42.0%, worse than the no-decision
+baseline 386/615 = 62.8% — POM's per-line n′ is driven by the pitch
+mismatch (WC 18.513 vs Word's effective 18.48) and phase jumps, not
+vmod/vp/φ. **The anchor is the POM bottleneck**: r61 first lines
+Tm-exact 4/313 = 1.3%; LTR anchors sit a median +0.315 pt low
+(range 0.06–0.50) for regular TNR 14, while bold anchors ~exact
+(median +0.064) — asc/desc identical for bold/regular at the same
+pitch, so the offset is accumulated position (pitch drift
+0.033/line, bounded by phase jumps). Next: LTR anchor work
+(phase-grid snap for LTR first baselines, or pitch correction),
+the 4 missed SM ceilings, the 26.602 last-line drift (probe34).
+Probe34/probe40 approved 2026-12-06 ~09:30, running under a
+separate coordinator (VM up under that work; this round booted
+nothing, attempted no guest work); 2026-12-04 Command Center
+log-confirmation still outstanding, held per the no-report order.
+
 ## 2026-12-06 — Round 46: new features for the 4 missed ceilings (all negative) + first out-of-sample test on a second document — measurement-only, NO engine change
 
 Report: `fixes-round46.md`. **No engine code changed: no new-feature

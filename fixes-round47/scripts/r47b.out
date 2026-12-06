@@ -1,0 +1,74 @@
+doc2 26.602 non-first: 37
+ n |  vp range  | vmod range | phi | dec | k | la | dvp range | chunk-dec | k/nlines
+ n=-2 p20 blk107 k3/3 vp=0.0331 vmod=0.0131 phi=0.02 dec=+0 la=2 dvp=+0.0047 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='مشكلة الدراسة: تمثلت م'
+ n=-2 p22 blk127 k3/3 vp=0.0899 vmod=0.0199 phi=0.07 dec=+0 la=8 dvp=+0.0047 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='أهم النتائج: أظهرت الن'
+ n=-2 p23 blk134 k2/2 vp=0.0519 vmod=0.0319 phi=0.02 dec=+1 la=2 dvp=-0.0769 chunkdec=+1 ascmod=0.0350 descmod=0.0466 text='مشكلة الدراسة: تمثلت م'
+ n=-2 p24 blk144 k3/3 vp=0.0754 vmod=0.0254 phi=0.05 dec=+0 la=3 dvp=+0.0047 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='مشكلة الدراسة: تمثلت م'
+ n=-2 p24 blk147 k3/3 vp=0.0973 vmod=0.0273 phi=0.07 dec=+0 la=11 dvp=+0.0047 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='أهم النتائج: أثبتت الن'
+ n=-1 p20 blk109 k1/1 vp=0.0868 vmod=0.0368 phi=0.05 dec=+1 la=8 dvp=-0.0384 chunkdec=+1 ascmod=0.0350 descmod=0.0466 text='منهج الدراسة: اعتمدت ا'
+ n=-1 p20 blk110 k3/3 vp=0.1749 vmod=0.1049 phi=0.07 dec=+0 la=10 dvp=+0.1247 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='أهم النتائج: توصلت الد'
+ n=-1 p21 blk115 k2/2 vp=0.1099 vmod=0.0899 phi=0.02 dec=+0 la=1 dvp=+0.0431 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='مشكلة الدراسة: تمثلت م'
+ n=-1 p21 blk116 k1/1 vp=0.0768 vmod=0.0568 phi=0.02 dec=+1 la=4 dvp=-0.0384 chunkdec=+1 ascmod=0.0350 descmod=0.0466 text='هدف الدراسة: تناولت هذ'
+ n=-1 p21 blk117 k2/2 vp=0.0834 vmod=0.0334 phi=0.05 dec=+1 la=6 dvp=-0.0769 chunkdec=+1 ascmod=0.0350 descmod=0.0466 text='منهج الدراسة: اعتمدت ا'
+ n=-1 p22 blk124 k2/2 vp=0.1099 vmod=0.0899 phi=0.02 dec=+0 la=1 dvp=+0.0431 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='مشكلة الدراسة: تمثلت م'
+ n=-1 p22 blk125 k1/1 vp=0.0768 vmod=0.0568 phi=0.02 dec=+1 la=4 dvp=-0.0384 chunkdec=+1 ascmod=0.0350 descmod=0.0466 text='هدف الدراسة: هدفت هذه '
+ n=-1 p23 blk136 k1/1 vp=0.0638 vmod=0.0138 phi=0.05 dec=+1 la=7 dvp=-0.0384 chunkdec=+1 ascmod=0.0350 descmod=0.0466 text='منهج الدراسة: اعتمدت ا'
+ n=-1 p23 blk137 k3/3 vp=0.1519 vmod=0.0819 phi=0.07 dec=+1 la=9 dvp=+0.0047 chunkdec=+1 ascmod=0.0350 descmod=0.0466 text='أهم النتائج: توصلت الد'
+ n=-1 p24 blk145 k1/1 vp=0.0841 vmod=0.0341 phi=0.05 dec=+1 la=7 dvp=-0.0384 chunkdec=+1 ascmod=0.0350 descmod=0.0466 text='هدف الدراسة: تناولت هذ'
+ n=+0 p20 blk107 k2/3 vp=0.0715 vmod=0.0515 phi=0.02 dec=+0 la=2 dvp=+0.0431 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='مشكلة الدراسة: تمثلت م'
+ n=+0 p20 blk108 k1/1 vp=0.1618 vmod=0.1118 phi=0.05 dec=+0 la=6 dvp=+0.0816 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='هدف الدراسة: هدفت هذه '
+ n=+0 p20 blk110 k2/3 vp=0.0934 vmod=0.0234 phi=0.07 dec=+0 la=10 dvp=+0.0431 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='أهم النتائج: توصلت الد'
+ n=+0 p21 blk115 k1/2 vp=0.0284 vmod=0.0084 phi=0.02 dec=+0 la=1 dvp=-0.0384 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='مشكلة الدراسة: تمثلت م'
+ n=+0 p21 blk118 k1/2 vp=0.0502 vmod=0.0002 phi=0.05 dec=+0 la=9 dvp=-0.0384 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='أهم النتائج: أثبتت الن'
+ n=+0 p21 blk118 k2/2 vp=0.1318 vmod=0.0618 phi=0.07 dec=+0 la=9 dvp=+0.0431 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='أهم النتائج: أثبتت الن'
+ n=+0 p22 blk124 k1/2 vp=0.0284 vmod=0.0084 phi=0.02 dec=+0 la=1 dvp=-0.0384 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='مشكلة الدراسة: تمثلت م'
+ n=+0 p22 blk126 k1/1 vp=0.1218 vmod=0.0718 phi=0.05 dec=+1 la=6 dvp=-0.0384 chunkdec=+1 ascmod=0.0350 descmod=0.0466 text='منهج الدراسة: اعتمدت ا'
+ n=+0 p22 blk127 k2/3 vp=0.1284 vmod=0.0784 phi=0.05 dec=+0 la=8 dvp=+0.0431 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='أهم النتائج: أظهرت الن'
+ n=+0 p23 blk134 k1/2 vp=0.0903 vmod=0.0703 phi=0.02 dec=+1 la=2 dvp=-0.0384 chunkdec=+1 ascmod=0.0350 descmod=0.0466 text='مشكلة الدراسة: تمثلت م'
+ n=+0 p23 blk135 k1/1 vp=0.1388 vmod=0.0888 phi=0.05 dec=+0 la=5 dvp=+0.0816 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='هدف الدراسة: ركزت هذه '
+ n=+0 p23 blk137 k2/3 vp=0.0703 vmod=0.0003 phi=0.07 dec=+1 la=9 dvp=-0.0769 chunkdec=+1 ascmod=0.0350 descmod=0.0466 text='أهم النتائج: توصلت الد'
+ n=+0 p24 blk144 k1/3 vp=0.0323 vmod=0.0123 phi=0.02 dec=+0 la=3 dvp=-0.0384 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='مشكلة الدراسة: تمثلت م'
+ n=+0 p24 blk144 k2/3 vp=0.1138 vmod=0.0638 phi=0.05 dec=+0 la=3 dvp=+0.0431 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='مشكلة الدراسة: تمثلت م'
+ n=+0 p24 blk146 k1/1 vp=0.1291 vmod=0.0791 phi=0.05 dec=+1 la=9 dvp=-0.0384 chunkdec=+1 ascmod=0.0350 descmod=0.0466 text='منهج الدراسة: اعتمدت ا'
+ n=+0 p24 blk147 k2/3 vp=0.1357 vmod=0.0657 phi=0.07 dec=+0 la=11 dvp=+0.0431 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='أهم النتائج: أثبتت الن'
+ n=+1 p20 blk107 k1/3 vp=0.1099 vmod=0.0899 phi=0.02 dec=+0 la=2 dvp=+0.0816 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='مشكلة الدراسة: تمثلت م'
+ n=+1 p20 blk110 k1/3 vp=0.1318 vmod=0.0618 phi=0.07 dec=+0 la=10 dvp=+0.0816 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='أهم النتائج: توصلت الد'
+ n=+1 p21 blk117 k1/2 vp=0.1218 vmod=0.0718 phi=0.05 dec=+1 la=6 dvp=-0.0384 chunkdec=+1 ascmod=0.0350 descmod=0.0466 text='منهج الدراسة: اعتمدت ا'
+ n=+1 p22 blk127 k1/3 vp=0.1668 vmod=0.1168 phi=0.05 dec=+0 la=8 dvp=+0.0816 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='أهم النتائج: أظهرت الن'
+ n=+1 p23 blk137 k1/3 vp=0.1088 vmod=0.0588 phi=0.05 dec=+1 la=9 dvp=-0.0384 chunkdec=+1 ascmod=0.0350 descmod=0.0466 text='أهم النتائج: توصلت الد'
+ n=+1 p24 blk147 k1/3 vp=0.1742 vmod=0.1042 phi=0.07 dec=+0 la=11 dvp=+0.0816 chunkdec=+0 ascmod=0.0350 descmod=0.0466 text='أهم النتائج: أثبتت الن'
+
+--- feature summaries by n (doc2 26.602 non-first) ---
+n=+1 count=6
+  vp: min=0.1088 max=0.1742 sorted=[0.109, 0.11, 0.122, 0.132, 0.167, 0.174]
+  vmod: min=0.0588 max=0.1168
+  phi: Counter({0.05: 3, 0.07: 2, 0.02: 1}) dec: Counter({0: 4, 1: 2}) k: Counter({1: 6}) la: Counter({2: 1, 10: 1, 6: 1, 8: 1, 9: 1, 11: 1})
+  dvp: min=-0.0384 max=+0.0816
+  last-line (k==nlines-1): 0/6; chunkdec: Counter({0: 4, 1: 2})
+n=+0 count=16
+  vp: min=0.0284 max=0.1618 sorted=[0.028, 0.028, 0.032, 0.05, 0.07, 0.071, 0.09, 0.093, 0.114, 0.122, 0.128, 0.129, 0.132, 0.136, 0.139, 0.162]
+  vmod: min=0.0002 max=0.1118
+  phi: Counter({0.05: 7, 0.02: 5, 0.07: 4}) dec: Counter({0: 12, 1: 4}) k: Counter({1: 9, 2: 7}) la: Counter({9: 4, 2: 2, 6: 2, 1: 2, 3: 2, 10: 1, 8: 1, 5: 1, 11: 1})
+  dvp: min=-0.0769 max=+0.0816
+  last-line (k==nlines-1): 5/16; chunkdec: Counter({0: 12, 1: 4})
+n=-1 count=10
+  vp: min=0.0638 max=0.1749 sorted=[0.064, 0.077, 0.077, 0.083, 0.084, 0.087, 0.11, 0.11, 0.152, 0.175]
+  vmod: min=0.0138 max=0.1049
+  phi: Counter({0.05: 4, 0.02: 4, 0.07: 2}) dec: Counter({1: 7, 0: 3}) k: Counter({1: 5, 2: 3, 3: 2}) la: Counter({1: 2, 4: 2, 7: 2, 8: 1, 10: 1, 6: 1, 9: 1})
+  dvp: min=-0.0769 max=+0.1247
+  last-line (k==nlines-1): 10/10; chunkdec: Counter({1: 7, 0: 3})
+n=-2 count=5
+  vp: min=0.0331 max=0.0973 sorted=[0.033, 0.052, 0.075, 0.09, 0.097]
+  vmod: min=0.0131 max=0.0319
+  phi: Counter({0.02: 2, 0.07: 2, 0.05: 1}) dec: Counter({0: 4, 1: 1}) k: Counter({3: 4, 2: 1}) la: Counter({2: 2, 8: 1, 3: 1, 11: 1})
+  dvp: min=-0.0769 max=+0.0047
+  last-line (k==nlines-1): 5/5; chunkdec: Counter({0: 4, 1: 1})
+
+--- candidate gates on doc2 26.602 non-first (predict n, count exact) ---
+  vp>0.17 -> +1 else 0: doc2 26.602 17/37
+  vp>0.15 -> +1 else 0: doc2 26.602 17/37
+  vp<0.10 -> -1 else (1 if vp>0.17 else 0): doc2 26.602 15/37
+  dec==+1 -> +1 else 0: doc2 26.602 14/37
+  dec==+1 -> +1; dec==0 -> 0: doc2 26.602 14/37
+  k==1 -> dec else 0: doc2 26.602 15/37
+  last-line & vp>0.15 -> +1: doc2 26.602 15/37

@@ -1,0 +1,181 @@
+E (doc2 26.6 errors): 23 chunks; T2 (doc2 G5-TP 26.523): 3; TS (SM G5-TP 26.523): 2; H2 (doc2 26.602 1-line): 13; HS (SM 26.602): 2
+
+--- E  doc2 26.6 errors (23 chunks) ---
+  pstyle: {None: 23}
+  style_name: {None: 23}
+  jc: {'both': 23}
+  before: {None: 23}
+  after: {160: 23}
+  line: {240: 23}
+  lineRule: {'auto': 23}
+  keepNext: {False: 23}
+  keepLines: {False: 23}
+  widowControl: {False: 23}
+  ind_left: {None: 23}
+  ind_right: {None: 23}
+  ind_first: {None: 23}
+  ind_hang: {None: 23}
+  outlineLvl: {None: 23}
+  numId: {7: 20, 10: 3}
+  ilvl: {0: 23}
+  first_bold: {True: 23}
+  first_italic: {None: 23}
+  first_sz: {32: 23}
+  first_szCs: {32: 23}
+  first_font: {'Simplified Arabic': 23}
+  first_fontCs: {'Simplified Arabic': 23}
+  first_color: {None: 23}
+  NEXT para:
+    pstyle: {None: 22, 'Heading3': 1}
+    jc: {'both': 23}
+    before: {None: 22, 240: 1}
+    after: {160: 22, 60: 1}
+    line: {240: 23}
+    lineRule: {'auto': 23}
+    first_bold: {True: 23}
+    first_sz: {32: 23}
+  first texts: ['مشكلة الدراسة', 'هدف الدراسة', 'منهج الدراسة', 'أهم النتائج', 'مشكلة الدراسة', 'هدف الدراسة']
+
+--- T2 doc2 G5-TP 26.523 (3 chunks) ---
+  pstyle: {None: 3}
+  style_name: {None: 3}
+  jc: {'both': 3}
+  before: {None: 3}
+  after: {None: 3}
+  line: {240: 3}
+  lineRule: {'auto': 3}
+  keepNext: {False: 3}
+  keepLines: {False: 3}
+  widowControl: {False: 3}
+  ind_left: {None: 3}
+  ind_right: {None: 3}
+  ind_first: {None: 3}
+  ind_hang: {None: 3}
+  outlineLvl: {None: 3}
+  numId: {None: 3}
+  ilvl: {None: 3}
+  first_bold: {None: 3}
+  first_italic: {None: 3}
+  first_sz: {32: 3}
+  first_szCs: {32: 3}
+  first_font: {'Simplified Arabic': 3}
+  first_fontCs: {'Simplified Arabic': 3}
+  first_color: {None: 3}
+  NEXT para:
+    pstyle: {None: 2, 'Heading3': 1}
+    jc: {'both': 3}
+    before: {None: 2, 240: 1}
+    after: {None: 2, 60: 1}
+    line: {240: 3}
+    lineRule: {'auto': 3}
+    first_bold: {None: 2, True: 1}
+    first_sz: {32: 3}
+  first texts: ['يشهد العالم في العصر الح', 'ومع التطور الكبير في است', 'ومن هذا المنطلق تأتي هذه']
+
+--- TS SM G5-TP 26.523 (2 chunks) ---
+  pstyle: {None: 2}
+  style_name: {None: 2}
+  jc: {'both': 2}
+  before: {None: 2}
+  after: {None: 2}
+  line: {240: 2}
+  lineRule: {'auto': 2}
+  keepNext: {False: 2}
+  keepLines: {False: 2}
+  widowControl: {False: 2}
+  ind_left: {None: 2}
+  ind_right: {None: 2}
+  ind_first: {None: 2}
+  ind_hang: {None: 2}
+  outlineLvl: {None: 2}
+  numId: {None: 2}
+  ilvl: {None: 2}
+  first_bold: {None: 2}
+  first_italic: {None: 2}
+  first_sz: {32: 2}
+  first_szCs: {32: 2}
+  first_font: {'Simplified Arabic': 2}
+  first_fontCs: {'Simplified Arabic': 2}
+  first_color: {None: 2}
+  NEXT para:
+    pstyle: {None: 2}
+    jc: {'both': 2}
+    before: {None: 2}
+    after: {None: 2}
+    line: {240: 2}
+    lineRule: {'auto': 2}
+    first_bold: {None: 2}
+    first_sz: {32: 2}
+  first texts: ['وقد أفرز هذا التحول نمطا', 'ونظراً لما تتيحه هذه الو']
+
+--- H2 doc2 26.602 1-line (13 chunks) ---
+  pstyle: {'Heading3': 8, None: 5}
+  style_name: {'heading 3': 8, None: 5}
+  jc: {'both': 13}
+  before: {240: 8, None: 5}
+  after: {60: 8, 160: 5}
+  line: {240: 13}
+  lineRule: {'auto': 13}
+  keepNext: {False: 13}
+  keepLines: {False: 13}
+  widowControl: {False: 13}
+  ind_left: {None: 11, 360: 2}
+  ind_right: {None: 13}
+  ind_first: {None: 13}
+  ind_hang: {None: 13}
+  outlineLvl: {2: 8, None: 5}
+  numId: {None: 8, 7: 5}
+  ilvl: {None: 8, 0: 5}
+  first_bold: {True: 13}
+  first_italic: {None: 13}
+  first_sz: {32: 13}
+  first_szCs: {32: 13}
+  first_font: {'Simplified Arabic': 13}
+  first_fontCs: {'Simplified Arabic': 13}
+  first_color: {None: 13}
+  NEXT para:
+    pstyle: {None: 13}
+    jc: {'both': 13}
+    before: {None: 13}
+    after: {None: 12, 160: 1}
+    line: {None: 12, 240: 1}
+    lineRule: {None: 12, 'auto': 1}
+    first_bold: {None: 10, True: 3}
+    first_sz: {32: 8, None: 5}
+  first texts: ['مشكلة الدراسة', 'أهمية الدراسة', 'أهداف الدراسة', 'فرضيات الدراسة', 'منهجية الدراسة', 'حدود الدراسة']
+
+--- HS SM 26.602 (2 chunks) ---
+  pstyle: {None: 2}
+  style_name: {None: 2}
+  jc: {None: 1, 'right': 1}
+  before: {None: 2}
+  after: {None: 2}
+  line: {240: 2}
+  lineRule: {'auto': 2}
+  keepNext: {False: 2}
+  keepLines: {False: 2}
+  widowControl: {False: 2}
+  ind_left: {None: 2}
+  ind_right: {None: 2}
+  ind_first: {None: 2}
+  ind_hang: {None: 2}
+  outlineLvl: {None: 2}
+  numId: {None: 2}
+  ilvl: {None: 2}
+  first_bold: {True: 2}
+  first_italic: {None: 2}
+  first_sz: {32: 2}
+  first_szCs: {32: 2}
+  first_font: {'Simplified Arabic': 2}
+  first_fontCs: {'Simplified Arabic': 2}
+  first_color: {None: 2}
+  NEXT para:
+    pstyle: {None: 2}
+    jc: {'center': 1, 'right': 1}
+    before: {None: 2}
+    after: {None: 2}
+    line: {240: 2}
+    lineRule: {'auto': 2}
+    first_bold: {True: 2}
+    first_sz: {72: 1, 28: 1}
+  first texts: ['بحث بعنوان:', 'د.']

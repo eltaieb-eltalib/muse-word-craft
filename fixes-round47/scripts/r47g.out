@@ -1,0 +1,45 @@
+combined: +2=16 +1bold=115
+top single predicates (TP, FP):
+  TP=16 FP=44: pitch!=39.902
+  TP=16 FP=44: line!=360
+  TP=16 FP=89: jc!='center'
+  TP=16 FP=94: num==None
+  TP=16 FP=98: nlines<=1
+  TP=16 FP=99: next_sb is None
+  TP=16 FP=101: sz>28
+  TP=16 FP=101: num!=7
+  TP=16 FP=102: pitch!=21.032
+  TP=16 FP=102: line!=276
+  TP=16 FP=103: la>0
+  TP=16 FP=104: at_top==False
+pair search (TP=16, FP=0):
+pairs tested: 22366; clean pairs: 0
+closest TP=16 pairs (fewest FP):
+  FP=28: line!=360 AND num==None
+  FP=28: num==None AND pitch!=39.902
+  FP=30: line!=360 AND num!=7
+  FP=30: num!=7 AND pitch!=39.902
+  FP=31: jc!='center' AND pitch!=39.902
+  FP=31: line!=276 AND line!=360
+  FP=31: line!=276 AND pitch!=39.902
+  FP=31: line!=360 AND jc!='center'
+  FP=31: line!=360 AND pitch!=21.032
+  FP=31: line!=360 AND sz>28
+
++2 rows (la, at_top, prev_dec, prev_type, prev_table, pitch, vmod, phi):
+  SM p1 blk4 la=4 at_top=False prev_dec=0 prev_type=p prev_table=False pitch=26.602 vmod=0.059 phi=0.05 line=240 kN=False sb=None sa=None text='بحث'
+  SM p1 blk10 la=13 at_top=False prev_dec=1 prev_type=p prev_table=False pitch=26.602 vmod=0.098 phi=0.1 line=240 kN=False sb=None sa=None text='د.'
+  SM p77 blk182 la=2 at_top=False prev_dec=1 prev_type=p prev_table=False pitch=30.592 vmod=0.079 phi=0.02 line=None kN=True sb=None sa=None text='منهجية'
+  SM p77 blk184 la=8 at_top=False prev_dec=1 prev_type=p prev_table=False pitch=30.592 vmod=0.11 phi=0.05 line=None kN=True sb=None sa=None text='المنهج'
+  SM p77 blk186 la=16 at_top=False prev_dec=0 prev_type=p prev_table=False pitch=30.592 vmod=0.046 phi=0.1 line=None kN=True sb=None sa=None text='أداة'
+  SM p78 blk193 la=15 at_top=False prev_dec=1 prev_type=p prev_table=False pitch=30.592 vmod=0.024 phi=0.1 line=None kN=False sb=None sa=None text='أخلاقيات'
+  D2 p1 blk8 la=8 at_top=False prev_dec=1 prev_type=p prev_table=False pitch=30.592 vmod=0.0455 phi=0.07 line=None kN=False sb=None sa=None text='معزة'
+  D2 p1 blk9 la=9 at_top=False prev_dec=2 prev_type=p prev_table=False pitch=30.592 vmod=0.0772 phi=0.07 line=None kN=False sb=None sa=None text='مناسك'
+  D2 p1 blk10 la=10 at_top=False prev_dec=2 prev_type=p prev_table=False pitch=30.592 vmod=0.079 phi=0.1 line=None kN=False sb=None sa=None text='هيام'
+  D2 p18 blk80 la=6 at_top=False prev_dec=0 prev_type=p prev_table=False pitch=30.592 vmod=0.0506 phi=0.05 line=None kN=False sb=None sa=None text='ثانياً:'
+  D2 p18 blk85 la=11 at_top=False prev_dec=0 prev_type=p prev_table=False pitch=26.602 vmod=0.0762 phi=0.07 line=240 kN=False sb=240 sa=60 text='أهداف'
+  D2 p19 blk93 la=1 at_top=False prev_dec=0 prev_type=p prev_table=False pitch=30.592 vmod=0.0966 phi=0.02 line=None kN=False sb=None sa=None text='الفرضية'
+  D2 p19 blk95 la=3 at_top=False prev_dec=-1 prev_type=p prev_table=False pitch=30.592 vmod=0.0918 phi=0.02 line=None kN=False sb=None sa=None text='الفرضيات'
+  D2 p19 blk103 la=16 at_top=False prev_dec=1 prev_type=p prev_table=False pitch=30.592 vmod=0.005 phi=0.1 line=None kN=False sb=None sa=None text='الحدود'
+  D2 p20 blk106 la=1 at_top=False prev_dec=0 prev_type=p prev_table=False pitch=30.592 vmod=0.0966 phi=0.02 line=None kN=False sb=None sa=None text='أولاً:'
+  D2 p23 blk133 la=1 at_top=False prev_dec=None prev_type=p prev_table=False pitch=30.592 vmod=0.077 phi=0.02 line=None kN=False sb=None sa=None text='رابعاً:'

@@ -1,0 +1,8 @@
+table_spans pages: 0 (TABLE_ABOVE_FROM_CELLS=False)
+chunks: 313 (skipped, no dy0: 166); dec: Counter({-2: 119, 0: 84, -3: 71, -1: 22, 1: 14, -4: 3})
+pitch values: Counter({18.513: 278, 21.158: 21, 15.869: 13, 23.803: 1})
+lines: 928; off/0.12 distribution: Counter({-2: 576, -3: 130, 0: 106, -1: 95, 1: 18, -4: 3})
+max |resid| from exact 0.12 multiples: 0.019873
+lines with |resid| > 0.002 (non-grid): 2
+  non-grid line: {'page': 5, 'block': 27, 'k': 0, 'dec': -3, 'vmod': 0.0231268587708513, 'phi': 0.02, 'off': -0.3798731412291545, 'n': -3, 'resid': -0.019873141229154512, 'pitch_mod': 0.028652697801589966, 'asc_mod': 0.043125249445438385, 'desc_mod': 0.07570294290781021, 'bold': False, 'pitch': 15.86865234375, 'size': 12.0, 'lines_above': 0, 'table_above': False, 'allow_drop': True, 'centered': False, 'n_lines': 1}
+  non-grid line: {'page': 33, 'block': 284, 'k': 3, 'dec': -2, 'vmod': 0.008437089920050767, 'phi': 0.07, 'off': -0.2595616444549478, 'n': -2, 'resid': -0.01956164445494779, 'pitch_mod': 0.03342814743518829, 'asc_mod': 0.1103118360042572, 'desc_mod': 0.02832014113664627, 'bold': False, 'pitch': 18.513427734375, 'size': None, 'lines_above': 14, 'table_above': False, 'allow_drop': True, 'centered': False, 'n_lines': 4}

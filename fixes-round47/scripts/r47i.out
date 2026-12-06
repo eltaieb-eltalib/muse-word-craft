@@ -1,0 +1,21 @@
+SM: +2 gaps n=6: min=38.61 max=97.26 sorted=[38.61, 40.44, 40.55, 40.61, 40.64, 97.26]
+  +1 gaps n=45: min=27.06 max=58.00
+  +2 gap>prev_pitch? 6/6; +1 gap>30: 40/45
+    +2 p1 blk4 gap=38.61 prev_blk=3 prev_pitch=33.252 pitch=26.602
+    +2 p1 blk10 gap=97.26 prev_blk=7 prev_pitch=18.398 pitch=26.602
+    +2 p77 blk182 gap=40.64 prev_blk=181 prev_pitch=30.592 pitch=30.592
+    +2 p77 blk184 gap=40.61 prev_blk=183 prev_pitch=30.502 pitch=30.592
+    +2 p77 blk186 gap=40.55 prev_blk=185 prev_pitch=30.502 pitch=30.592
+    +2 p78 blk193 gap=40.44 prev_blk=192 prev_pitch=30.592 pitch=30.592
+doc2: +2 gaps n=9: min=29.60 max=40.59 sorted=[29.6, 29.6, 34.52, 34.52, 38.52, 40.59, 40.59, 40.59, 40.59]
+  +1 gaps n=50: min=29.60 max=227.48
+  +2 gap>prev_pitch? 7/9; +1 gap>30: 49/50
+    +2 p1 blk8 gap=40.59 prev_blk=7 prev_pitch=30.592 pitch=30.592
+    +2 p1 blk9 gap=40.59 prev_blk=8 prev_pitch=30.592 pitch=30.592
+    +2 p1 blk10 gap=40.59 prev_blk=9 prev_pitch=30.592 pitch=30.592
+    +2 p18 blk80 gap=34.52 prev_blk=79 prev_pitch=26.523 pitch=30.592
+    +2 p18 blk85 gap=38.52 prev_blk=84 prev_pitch=26.523 pitch=26.602
+    +2 p19 blk93 gap=29.60 prev_blk=92 prev_pitch=26.602 pitch=30.592
+    +2 p19 blk95 gap=34.52 prev_blk=94 prev_pitch=26.523 pitch=30.592
+    +2 p19 blk103 gap=40.59 prev_blk=102 prev_pitch=30.592 pitch=30.592
+    +2 p20 blk106 gap=29.60 prev_blk=105 prev_pitch=26.602 pitch=30.592

@@ -1,0 +1,11 @@
+  size: exact={None: 59} offset={None: 254}
+  lines_above==0: exact={False: 45, True: 14} offset={False: 226, True: 28}
+  is_continuation: exact={False: 58, True: 1} offset={False: 244, True: 10}
+  first-chunk-on-page: exact=15/59; offset=32/254
+  --- dump asc/desc by (bold_ex, pitch) ---
+  bold=False pitch=15.869: n=13 asc=11.203..11.203 desc=2.596..2.596 dy0_med=0.225
+  bold=False pitch=18.513: n=202 asc=13.070..13.070 desc=3.028..3.028 dy0_med=0.33
+  bold=True pitch=18.513: n=76 asc=13.070..13.070 desc=3.028..3.028 dy0_med=0.064
+  bold=True pitch=21.158: n=21 asc=14.938..14.938 desc=3.461..3.461 dy0_med=0.037
+  bold=True pitch=23.803: n=1 asc=16.805..16.805 desc=3.894..3.894 dy0_med=0.036
+  PURE phase test: 312/313 = 0.9968
