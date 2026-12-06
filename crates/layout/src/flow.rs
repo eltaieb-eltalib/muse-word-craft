@@ -412,13 +412,16 @@ pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32, allo
     let floor = k * grid + phase;
     let vmod = (v64 - floor) as f32;
     let drop = allow_drop && first_baseline_drops(pitch, asc, desc, vmod);
-    // Round 40 (c): DROP φ-gate (round 38 §2, round 39 §1e) — pitch 39.785
-    // (SA16 1.5× regular) splits nearly cleanly by phase: 40/41 true drops sit
-    // at φ ≤ 0.05 and 0/10 false drops do, so suppress the DROP when φ > 0.05.
-    // The one casualty is the lone true drop at φ 0.07 (thesis p15 blk57, the
-    // smallest vmod of the group). Pitch 20.970 does NOT split by phase, so the
-    // gate is 39.785-only — it does not touch the Group-B false drops.
-    let drop = if drop && (pitch - 39.785).abs() < 0.01 && phase > 0.05 { false } else { drop };
+    // Round 40 (c), refined round 41 (e): DROP φ-gate (round 38 §2, round 39
+    // §1e) — pitch 39.785 (SA16 1.5× regular) splits nearly cleanly by phase:
+    // 40/41 true drops sit at φ ≤ 0.05 and 0/10 false drops do, so suppress
+    // the DROP when φ > 0.05. The one casualty was the lone true drop at
+    // φ 0.07 (thesis p15 blk57) — but it is separable after all: its vmod
+    // (0.008) is below every false drop's (0.029–0.057), so the gate only
+    // suppresses when vmod > 0.02, and blk57 drops. Pitch 20.970 does NOT
+    // split by phase, so the gate is 39.785-only — it does not touch the
+    // Group-B false drops.
+    let drop = if drop && (pitch - 39.785).abs() < 0.01 && phase > 0.05 && vmod > 0.02 { false } else { drop };
     // Round 40 (b): R1 ceiling rule (see the doc comment above).
     let ceil = inputs.bold_first && vmod > 0.0325 && (phase > 0.035 || inputs.lines_above <= 1);
     let target = if drop && ceil {

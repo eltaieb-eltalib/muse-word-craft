@@ -15171,23 +15171,28 @@ fn first_run_bold_reads_the_docx_first_run() {
     assert!(!first_run_bold(&wordcraft_doc::Paragraph::new()));
 }
 
-/// DROP φ-gate (round 40 (c), rounds 38–39): pitch 39.785 (SA16 1.5× regular)
-/// drops only at phase ≤ 0.05. A 39.785 line in the drop zone (pitch remainder
-/// 0.065, ascent 0.05, descent 0.07, vmod 0.01) drops at phase 0.05 but floors
-/// at phase 0.07 — the gate suppresses it there, keeping 40/41 true drops and
-/// all 10 false drops of the thesis pitch-39.785 group at the cost of the one
-/// true drop at φ 0.07 (p15 blk57). The gate is pitch-specific: a 20.970 line
-/// with the same vmod still drops at phase 0.07 (the Group-B false drops are
-/// NOT gated), and a pitch just outside the window (39.80) still drops.
+/// DROP φ-gate (round 40 (c), rounds 38–39), refined round 41 (e): pitch
+/// 39.785 (SA16 1.5× regular) drops only at phase ≤ 0.05 — unless its
+/// remainder is tiny. A 39.785 line in the drop zone (pitch remainder 0.065,
+/// ascent 0.05, descent 0.07, vmod 0.01) drops at phase 0.05; at phase 0.07
+/// it still drops when vmod is 0.01 (thesis p15 blk57, vmod 0.008 — below
+/// every false drop's 0.029) but floors when vmod is 0.03 (the 10 false drops
+/// sit at vmod 0.029–0.057). The gate is pitch-specific: a 20.970 line with
+/// the same vmod still drops at phase 0.07 (the Group-B false drops are NOT
+/// gated), and a pitch just outside the window (39.80) still drops.
 #[test]
 fn pitch_39_785_drop_is_gated_by_phase() {
     use crate::flow::{ShiftInputs, chunk_baseline_shift};
     // Phase 0.05 (v = 299.95): floor 299.93, vmod 0.02 — drops to 299.81.
     let shift = chunk_baseline_shift(299.95, 39.785, 13.01, 5.11, true, ShiftInputs { lines_above: 9, ..Default::default() });
     assert!((299.95 + shift - 299.81).abs() < 0.01, "39.785 at phase 0.05 should drop to 299.81, got {}", 299.95 + shift);
-    // Phase 0.07 (v = 500.0): floor 499.99, vmod 0.01 — gated, floors to 499.99.
+    // Phase 0.07 (v = 500.0): floor 499.99, vmod 0.01 — tiny remainder, still
+    // drops to 499.87 (thesis p15 blk57).
     let shift = chunk_baseline_shift(500.0, 39.785, 13.01, 5.11, true, ShiftInputs { lines_above: 9, ..Default::default() });
-    assert!((500.0 + shift - 499.99).abs() < 0.01, "39.785 at phase 0.07 should floor to 499.99, got {}", 500.0 + shift);
+    assert!((500.0 + shift - 499.87).abs() < 0.01, "39.785 at phase 0.07 with vmod 0.01 should drop to 499.87, got {}", 500.0 + shift);
+    // Phase 0.07 (v = 500.02): floor 499.99, vmod 0.03 — gated, floors to 499.99.
+    let shift = chunk_baseline_shift(500.02, 39.785, 13.01, 5.11, true, ShiftInputs { lines_above: 9, ..Default::default() });
+    assert!((500.02 + shift - 499.99).abs() < 0.01, "39.785 at phase 0.07 with vmod 0.03 should floor to 499.99, got {}", 500.02 + shift);
     // Pitch 20.970 at phase 0.07 still drops (Group-B is not gated).
     let shift = chunk_baseline_shift(500.0, 20.970, 12.977, 5.258, true, ShiftInputs { lines_above: 9, ..Default::default() });
     assert!((500.0 + shift - 499.87).abs() < 0.01, "20.970 at phase 0.07 should still drop to 499.87, got {}", 500.0 + shift);
