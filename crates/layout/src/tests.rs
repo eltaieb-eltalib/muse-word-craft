@@ -15129,9 +15129,14 @@ fn bold_chunk_ceilings_at_the_solved_phase() {
     let shift = chunk_baseline_shift(138.78, 39.902, 18.875, 7.727, true, ShiftInputs { bold_first: true, lines_above: 2, ..Default::default() });
     assert!((138.78 + shift - 138.74).abs() < 0.01, "lines_above 2 should floor to 138.74, got {}", 138.78 + shift);
     // Conflict: a line satisfying both the DROP bands and R1 (drop metrics with
-    // bold set, vmod 0.04 at phase 0.05) takes the floor, not the drop or the ceiling.
-    let shift = chunk_baseline_shift(299.97, 39.79, 13.01, 5.11, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
-    assert!((299.97 + shift - 299.93).abs() < 0.01, "drop+ceiling conflict should floor to 299.93, got {}", 299.97 + shift);
+    // bold set, vmod 0.055 at phase 0.10) takes the floor, not the drop or the
+    // ceiling. The pitch is 39.80 — outside the phi-gate's ±0.01 window around
+    // 39.785 — and the top_mod is 0.085, above the round-41 (h) exclusion, so
+    // both rules genuinely fire here: the old values (phase 0.05, vmod 0.04,
+    // asc_mod 0.05, top_mod 0.04) no longer conflict, because (h) suppresses
+    // the ceiling first and the DROP then fires on its own.
+    let shift = chunk_baseline_shift(649.355, 39.80, 13.03, 5.11, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
+    assert!((649.355 + shift - 649.30).abs() < 0.01, "drop+ceiling conflict should floor to 649.30, got {}", 649.355 + shift);
 }
 
 /// R1's bold input (round 40 diagnosis): `first_run_bold` reads the docx first
@@ -15242,6 +15247,38 @@ fn r1_ceiling_is_capped_by_first_run_size() {
     // Unknown size ceilings as before.
     let shift = chunk_baseline_shift(300.0, 39.902, 18.875, 7.727, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
     assert!((300.0 + shift - 300.05).abs() < 0.01, "bold with unknown size should ceiling to 300.05, got {}", 300.0 + shift);
+}
+
+/// R1 top-mod exclusion (round 41 (h)): a bold line whose top sits low in
+/// its grid cell (top_mod ≤ 0.08) with a large descent remainder (desc_mod ≥
+/// 0.058) does not ceiling. Pinned on the thesis case that drove it — p95
+/// blk267 (v = 98.977, pitch 20.970, asc 12.977, desc 5.258, bold, first run
+/// 16 pt, lines_above 0) — whose top_mod is 0.0799971 in f64 but 0.0800019 in
+/// f32: it floors to 98.90 in Word, and the exclusion must be computed in
+/// f64 or it misses. The synthetic pair shows the exclusion is the desc_mod
+/// half that decides: the same line with desc 7.727 (desc_mod 0.047) still
+/// ceilings.
+#[test]
+fn r1_ceiling_is_excluded_by_top_mod() {
+    use crate::flow::{ShiftInputs, chunk_baseline_shift};
+    // Thesis p95 blk267: without the exclusion R1 would ceiling it to 99.02;
+    // Word floors it to 98.90.
+    let shift = chunk_baseline_shift(
+        98.977,
+        20.970,
+        12.977,
+        5.258,
+        true,
+        ShiftInputs { bold_first: true, lines_above: 0, first_size_pt: Some(16.0), ..Default::default() },
+    );
+    assert!((98.977 + shift - 98.90).abs() < 0.01, "p95 blk267 should floor to 98.90, got {}", 98.977 + shift);
+    // Synthetic: v = 300.03 (phase 0.05, vmod 0.10), top_mod 0.013 — R1 would
+    // ceiling to 300.05; the exclusion floors it to 299.93.
+    let shift = chunk_baseline_shift(300.03, 20.970, 12.977, 5.258, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
+    assert!((300.03 + shift - 299.93).abs() < 0.01, "top_mod 0.013 should floor to 299.93, got {}", 300.03 + shift);
+    // The same line with desc 7.727 (desc_mod 0.047) still ceilings to 300.05.
+    let shift = chunk_baseline_shift(300.03, 20.970, 12.977, 7.727, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
+    assert!((300.03 + shift - 300.05).abs() < 0.01, "desc_mod 0.047 should ceiling to 300.05, got {}", 300.03 + shift);
 }
 
 /// DROP φ-gate (round 40 (c), rounds 38–39), refined round 41 (e): pitch

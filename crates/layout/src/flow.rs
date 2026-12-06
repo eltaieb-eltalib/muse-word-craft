@@ -462,6 +462,18 @@ pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32, allo
     // while all 55 true ceilings sit at 16 pt or below, so the cap loses no
     // true ceiling. Unknown size (no direct `w:sz`) does not exclude.
     let ceil = ceil && inputs.first_size_pt.is_none_or(|s| s <= 16.0);
+    // Round 41 (h): R1 top-mod exclusion — among the R1 firers whose descent
+    // remainder is large (desc_mod ≥ 0.058: pitches 20.970/26.523/39.785/
+    // 33.252), the four harmful false positives sit at top_mod ≤ 0.08 while
+    // the two true ceilings sit above it (0.083, 0.110), so a bold chunk
+    // whose line top sits low in its grid cell does not ceiling. The
+    // remainders are f64, as the grid math: thesis p95 blk267's top_mod is
+    // 0.0799971 in f64 but 0.0800019 in f32, so f32 would miss it. The
+    // remaining false positive (p78 blk191, desc_mod 0.047) is not excluded
+    // by any 1–2 feature gate in this data and stays.
+    let top_mod = (f64::from(v) - f64::from(asc)).rem_euclid(grid);
+    let desc_mod = f64::from(desc).rem_euclid(grid);
+    let ceil = ceil && !(top_mod <= 0.08 && desc_mod >= 0.058);
     let target = if drop && ceil {
         floor
     } else if drop {
