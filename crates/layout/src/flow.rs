@@ -470,10 +470,20 @@ pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32, allo
     // remainders are f64, as the grid math: thesis p95 blk267's top_mod is
     // 0.0799971 in f64 but 0.0800019 in f32, so f32 would miss it. The
     // remaining false positive (p78 blk191, desc_mod 0.047) is not excluded
-    // by any 1–2 feature gate in this data and stays.
+    // by any 1–2 feature gate in this data and stays. The comparisons carry
+    // a 1e-4 epsilon, because the grid itself is f32 0.12 — 0.11999999731779099
+    // in f64 — so a remainder that is mathematically 0.08 computes above it:
+    // the engine's real blk267 inputs (v 98.9765625, asc 12.9765625, v−asc
+    // 86.0 exactly, 716 grid steps) give top_mod 0.0800019, and desc 9.658
+    // gives desc_mod 0.05799999999999983 against a true 0.12 grid. The
+    // offset grows with the number of grid steps (2.68e-9 each, at most
+    // ~1.4e-5 over this document), so 1e-4 covers it with margin while
+    // staying 30× smaller than the 0.003 gap to the nearest true ceiling
+    // (p1 blk7, top_mod 0.083137) and 110× smaller than the 0.011 gap to
+    // the nearest desc_mod below (0.047).
     let top_mod = (f64::from(v) - f64::from(asc)).rem_euclid(grid);
     let desc_mod = f64::from(desc).rem_euclid(grid);
-    let ceil = ceil && !(top_mod <= 0.08 && desc_mod >= 0.058);
+    let ceil = ceil && !(top_mod <= 0.08 + 1e-4 && desc_mod >= 0.058 - 1e-4);
     // Round 41 (i): non-bold ceiling — the r61 engine only ceilings bold
     // chunks, but the thesis has 9 non-bold chunks Word ceilings (dec +1):
     // their pitch remainder is small (pitch_mod < 0.023 — pitches 26.523,

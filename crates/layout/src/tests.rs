@@ -15252,26 +15252,29 @@ fn r1_ceiling_is_capped_by_first_run_size() {
 /// R1 top-mod exclusion (round 41 (h)): a bold line whose top sits low in
 /// its grid cell (top_mod ≤ 0.08) with a large descent remainder (desc_mod ≥
 /// 0.058) does not ceiling. Pinned on the thesis case that drove it — p95
-/// blk267 (v = 98.977, pitch 20.970, asc 12.977, desc 5.258, bold, first run
-/// 16 pt, lines_above 0) — whose top_mod is 0.0799971 in f64 but 0.0800019 in
-/// f32: it floors to 98.90 in Word, and the exclusion must be computed in
-/// f64 or it misses. The synthetic pair shows the exclusion is the desc_mod
-/// half that decides: the same line with desc 7.727 (desc_mod 0.047) still
-/// ceilings.
+/// blk267 — with the ENGINE's real inputs (v = 98.9765625, asc = 12.9765625,
+/// from the anchor dump), not the rounded Word-Tm values in the decision
+/// data (v 98.977, asc 12.977, top_mod 0.0799971): the engine's top_mod is
+/// 0.0800019 against its f32 grid, so the exclusion needs its 1e-4 epsilon
+/// or blk267 ceilings to 99.02 instead of flooring to 98.90 as Word does.
+/// (The v literal is written 98.976_56 — the same f32 — because clippy's
+/// excessive-precision lint rejects the 10-digit form.) The synthetic pair shows the
+/// exclusion is the desc_mod half that decides: the same line with desc
+/// 7.727 (desc_mod 0.047) still ceilings.
 #[test]
 fn r1_ceiling_is_excluded_by_top_mod() {
     use crate::flow::{ShiftInputs, chunk_baseline_shift};
-    // Thesis p95 blk267: without the exclusion R1 would ceiling it to 99.02;
-    // Word floors it to 98.90.
+    // Thesis p95 blk267 (engine values): without the exclusion R1 would
+    // ceiling it to 99.02; Word floors it to 98.90.
     let shift = chunk_baseline_shift(
-        98.977,
+        98.976_56,
         20.970,
-        12.977,
+        12.9765625,
         5.258,
         true,
         ShiftInputs { bold_first: true, lines_above: 0, first_size_pt: Some(16.0), ..Default::default() },
     );
-    assert!((98.977 + shift - 98.90).abs() < 0.01, "p95 blk267 should floor to 98.90, got {}", 98.977 + shift);
+    assert!((98.976_56 + shift - 98.90).abs() < 0.01, "p95 blk267 should floor to 98.90, got {}", 98.976_56 + shift);
     // Synthetic: v = 300.03 (phase 0.05, vmod 0.10), top_mod 0.013 — R1 would
     // ceiling to 300.05; the exclusion floors it to 299.93.
     let shift = chunk_baseline_shift(300.03, 20.970, 12.977, 5.258, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
