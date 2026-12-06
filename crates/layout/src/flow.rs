@@ -305,77 +305,14 @@ pub(crate) fn first_baseline_drops(pitch: f32, asc: f32, desc: f32, vmod: f32) -
     m(pitch) > 0.06 && (0.01..0.08).contains(&m(asc)) && (0.05..0.10).contains(&m(desc)) && vmod < LINE_GRID / 2.0
 }
 
-/// Round 40 (a): the grid phase as a function of the chunk's absolute first-baseline
-/// height (round 39: the phase model SOLVED). Word's jumps fire at FIXED ABSOLUTE
-/// HEIGHTS — origin 83.5 pt, period 167.5 pt, jump sizes cycling +0.03/+0.02/+0.03
-/// at y = 251.00, 418.53, 586.05 (then repeating every 167.5 pt) — not per-page
-/// from the first baseline, which resets the accumulation on pages whose first
-/// line sits far down the page (divider p24, chart pages p83–85). Chunk-first-line
-/// phase 269/269 correct on the thesis; jump positions pinned in
-/// (250.70, 251.21], (418.49, 419.23], (585.91, 586.30]. The comparison is strict
-/// (`>`): a baseline exactly on a jump position has not yet jumped — the same
-/// convention as the Python `phi_at` that measured it (round 39 `verify.py`).
-/// The result is rounded to 2 decimals, as there: the phase takes only the values
-/// 0.02, 0.05, 0.07, 0.10, 0.13, ...
-pub(crate) fn grid_phase(v: f32) -> f64 {
-    const ORIGIN: f64 = 83.5;
-    const PERIOD: f64 = 167.5;
-    const SIZES: [f64; 3] = [0.03, 0.02, 0.03];
-    let v64 = f64::from(v);
-    let mut jump = 0.0;
-    let mut m = 1usize;
-    while (v64 - ORIGIN) - jump > m as f64 * PERIOD {
-        jump += SIZES[(m - 1) % 3];
-        m += 1;
-    }
-    ((0.02 + jump) * 100.0).round() / 100.0
-}
-
-/// Whether the paragraph's first run with text is bold, read from the document
-/// runs exactly as the measured R1 rule reads it from the docx: the first run
-/// with a non-empty `w:t`, its `w:b` if present else its `w:bCs` (`w:b` present
-/// and off wins over `w:bCs`). Runs holding only a tab, break or object marker
-/// carry no `w:t` and are skipped; a run of only spaces counts — it is a `w:t`
-/// run. This is the R1 input, not the first laid-out cluster's script-resolved
-/// bold (see the emit site).
-pub(crate) fn first_run_bold(p: &Paragraph) -> bool {
-    let mut off = 0usize;
-    for r in &p.runs {
-        let text = p.text.get(off..off.saturating_add(r.len)).unwrap_or("");
-        off = off.saturating_add(r.len);
-        if text.is_empty() || text.chars().all(|c| matches!(c, '\t' | '\n' | '\u{000C}' | '\u{000E}' | '\u{FFFC}' | '\u{00AD}' | '\u{2011}')) {
-            continue;
-        }
-        return r.props.bold.or(r.props.bold_cs).unwrap_or(false);
-    }
-    false
-}
-
 /// The render-time baseline shift that puts a chunk's first baseline on Word's grid: the
-/// floor grid point below it, one step lower when it drops, one step higher when it
-/// ceilings. `v` is the chunk's first baseline in absolute (page) coordinates;
-/// `pitch`, `asc` and `desc` are that line's height and text ascent/descent.
-/// `allow_drop` is false for a centered paragraph that Word floors (round 32).
-/// `bold_first` is whether the paragraph's first run is bold, and `lines_above`
-/// how many lines are already placed above this chunk on the page — the two extra
-/// inputs of the R1 ceiling rule (round 40 (b)). The shift is the same for every
-/// chunk of one paragraph (all its lines share the first baseline's grid offset),
-/// so the pitch chain stays intact across pages — which is why the snap must be
-/// per-placement, not a change to the shared `ParaLayout` (that would move lines
-/// already placed on the previous page).
-///
-/// Round 40 (a): the grid phase is `grid_phase(v)` — the phase at the chunk's absolute
-/// height — not the constant 0.02. The floor, and the `vmod` the DROP rule reads, are
-/// both computed at that phase.
-///
-/// Round 40 (b): R1 (rounds 38–39) — a bold chunk ceilings when its remainder is
-/// large and it sits past the first jump or near the top of the page: ceiling ⟺
-/// bold AND vmod > 0.0325 AND (φ > 0.035 OR lines_above ≤ 1). Measured TP 51,
-/// FP 9, FN 13 at the solved phase; clean inside bold pitch 39.902 (φ ≥ 0.05:
-/// vmod > 0.033, 0 errors; φ = 0.02: + lines ≤ 1, 0 errors). When the DROP rule
-/// and R1 fire together the target is the floor (the measured pipeline's
-/// conflict rule; no thesis chunk hits it — a dropping chunk's descent remainder
-/// sits in (0.05, 0.10) while a bold chunk's is 0.047).
+/// floor grid point below it, one step lower when it drops. `v` is the chunk's first
+/// baseline in absolute (page) coordinates; `pitch`, `asc` and `desc` are that line's
+/// height and text ascent/descent. `allow_drop` is false for a centered paragraph that
+/// Word floors (round 32). The shift is the same for every chunk of one paragraph
+/// (all its lines share the first baseline's grid offset), so the pitch chain stays
+/// intact across pages — which is why the snap must be per-placement, not a change to the
+/// shared `ParaLayout` (that would move lines already placed on the previous page).
 ///
 /// Round 32 tried an UPPER branch (leave the baseline at its natural position when
 /// `vmod > 0.10` and the paragraph's advance is nearly a multiple of the grid): it was
@@ -391,59 +328,15 @@ pub(crate) fn first_run_bold(p: &Paragraph) -> bool {
 /// grid — p50's 90.86, (90.86 − 0.02) / 0.12 = 757.0 — floored one step low (756), so the
 /// floor came out 90.74 and the drop pushed it to 90.62, a −0.24 shift where Word wants
 /// −0.12 (round 29 build B).
-pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32, allow_drop: bool, bold_first: bool, lines_above: usize) -> f32 {
+pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32, allow_drop: bool) -> f32 {
     let grid = f64::from(LINE_GRID);
-    let phase = grid_phase(v);
+    let phase = f64::from(GRID_PHASE);
     let v64 = f64::from(v);
     let k = ((v64 - phase) / grid + 1e-9).floor();
     let floor = k * grid + phase;
     let vmod = (v64 - floor) as f32;
-    let drop = allow_drop && first_baseline_drops(pitch, asc, desc, vmod);
-    // Round 40 (c): DROP φ-gate (round 38 §2, round 39 §1e) — pitch 39.785
-    // (SA16 1.5× regular) splits nearly cleanly by phase: 40/41 true drops sit
-    // at φ ≤ 0.05 and 0/10 false drops do, so suppress the DROP when φ > 0.05.
-    // The one casualty is the lone true drop at φ 0.07 (thesis p15 blk57, the
-    // smallest vmod of the group). Pitch 20.970 does NOT split by phase, so the
-    // gate is 39.785-only — it does not touch the Group-B false drops.
-    let drop = if drop && (pitch - 39.785).abs() < 0.01 && phase > 0.05 { false } else { drop };
-    // Round 40 (b): R1 ceiling rule (see the doc comment above).
-    let ceil = bold_first && vmod > 0.0325 && (phase > 0.035 || lines_above <= 1);
-    let target = if drop && ceil {
-        floor
-    } else if drop {
-        floor - grid
-    } else if ceil {
-        floor + grid
-    } else {
-        floor
-    };
+    let target = if allow_drop && first_baseline_drops(pitch, asc, desc, vmod) { floor - grid } else { floor };
     (target - v64) as f32
-}
-
-/// Lines already placed on the current page strictly above `v` (round 40 (b)):
-/// the count of `Placed::Lines` baselines on the page being built whose baseline
-/// sits more than 0.01 pt above `v`. The measured R1 rule (rounds 38–39) reads
-/// `lines_above` from Word's Tm baselines on the page — every text line counts,
-/// body and table alike — so this counts every placed line, whatever its story;
-/// footnote lines sit below the body area and never count (their baselines are
-/// below any body chunk's first baseline), and headers/footers live in separate
-/// item lists. The current chunk is not yet placed when this runs, so its own
-/// lines are excluded; lines of the same paragraph placed earlier on this page
-/// (a split around a float) are above it and count, as they should.
-fn lines_above_on_page(pb: &PageBuilder, v: f32) -> usize {
-    let Some(page) = pb.pages.last() else { return 0 };
-    let mut n = 0;
-    for it in &page.items {
-        if let Placed::Lines { para, l0, l1, y, .. } = it {
-            let Some(first) = para.lines.get(*l0) else { continue };
-            for line in para.lines.get(*l0..*l1).into_iter().flatten() {
-                if y + (line.baseline - first.top) < v - 0.01 {
-                    n += 1;
-                }
-            }
-        }
-    }
-    n
 }
 
 /// Whether a table cell's first baseline drops one grid step below the floor (round 30).
@@ -1032,22 +925,7 @@ impl<'a> Flow<'a> {
                         } else {
                             true
                         };
-                        // Round 40 (b): R1 reads the PARAGRAPH's first run bold (the
-                        // measured rule is paragraph-level: the docx first run's
-                        // w:b/w:bCs, so a continuation chunk uses its paragraph's
-                        // bold, not its own first line's) and the lines already
-                        // placed above this chunk on the page. Read from the
-                        // document runs, NOT from the first laid-out cluster's
-                        // script-resolved bold: a complex-script cluster resolves
-                        // bold from w:bCs only (so a w:b-only Arabic heading reads
-                        // non-bold) and a Latin cluster from w:b only (so a
-                        // w:bCs-only '1- ' lead reads non-bold) — the cluster
-                        // reading missed 26 ceilings Word makes (Round 40
-                        // diagnosis: thesis w:b-only headings and w:bCs-only
-                        // digit-led headings).
-                        let bold_first = first_run_bold(self.p);
-                        let lines_above = lines_above_on_page(pb, v);
-                        chunk_baseline_shift(v, first.height, first.text_asc, first.text_desc, allow_drop, bold_first, lines_above)
+                        chunk_baseline_shift(v, first.height, first.text_asc, first.text_desc, allow_drop)
                     }
                     _ => 0.0,
                 }
