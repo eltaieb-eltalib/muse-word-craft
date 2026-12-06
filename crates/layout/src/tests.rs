@@ -14043,6 +14043,66 @@ fn keep_next_table_starts_fresh_when_its_need_does_not_fit() {
     assert_eq!(pages(fit, false), [0, 0], "control: no keepNext, the table starts below the heading");
     assert_eq!(pages(fit, true), [0, 1], "the table starts fresh; the heading stays: {fit}");
 }
+/// A table whose cell paragraphs carry keepNext in a chain through every row
+/// but the last starts on a fresh page when the WHOLE table does not fit in
+/// the room left — even when the table exceeds one page, so its start need is
+/// only its header and first-row room and the Round 64 rule does not fire —
+/// leaving the heading where it is, as Word does (Round 65: doc2's Likert
+/// titles are left alone on their page while their ~750 pt tables start on
+/// the next). Without the chain the table starts below the heading (SM tbl25
+/// carries keepNext on 0 of its 82 cell paragraphs, and Word keeps its heading
+/// + table together). The gate is the row chain, not a cell-paragraph fraction: SM tbl255 stays together at 40/45 while doc2 Likert tables are isolated at 36/42.
+#[test]
+fn keep_next_table_with_cell_chain_starts_fresh_when_the_whole_table_does_not_fit() {
+    use wordcraft_doc::props::HeightRule;
+    crate::test_fonts();
+    // Pages of the heading and of the table's first cell.
+    let pages = |fillers: usize, chain: bool| -> [usize; 2] {
+        let mut d = Document::new();
+        let plain = ParaProps {
+            space_before: Some(0.0),
+            space_after: Some(0.0),
+            line_spacing: Some(wordcraft_doc::props::LineSpacing::Multiple(1.0)),
+            ..Default::default()
+        };
+        let para = |text: &str, p: &ParaProps| {
+            let mut x = wordcraft_doc::Paragraph::with_text(text, Default::default());
+            x.props = p.clone();
+            wordcraft_doc::para_block(x)
+        };
+        d.body = (0..fillers).map(|i| para(&format!("F{i}"), &plain)).collect();
+        let mut heading = wordcraft_doc::Paragraph::with_text("HEADING\nLINE2", Default::default());
+        heading.props = ParaProps { keep_next: Some(true), ..plain.clone() };
+        d.body.push(wordcraft_doc::para_block(heading));
+        // Twenty-five can't-split rows of at least 30 pt: the whole table is
+        // ~762 pt, more than one page, so its start need is only the room its
+        // first row can start in (~30.5 pt) and the Round 64 rule does not
+        // fire. The cell paragraphs carry keepNext on every row but the last
+        // when `chain` is set — the H-cell chain of the isolated tables.
+        let mut t = Table::new(25, 1, 468.0);
+        for (ri, row) in t.rows.iter_mut().enumerate() {
+            row.props.cant_split = true;
+            row.props.height_rule = HeightRule::AtLeast;
+            row.props.height = Some(30.0);
+            let mut cell = wordcraft_doc::Paragraph::with_text("cell", Default::default());
+            cell.props = ParaProps { keep_next: Some(chain && ri < 24), ..plain.clone() };
+            row.cells[0].blocks = vec![wordcraft_doc::para_block(cell)];
+        }
+        d.body.push(Arc::new(Block::Table(t)));
+        let l = lay(&d);
+        let h = l.caret(&Pos::body(fillers, 0)).unwrap().page;
+        let first = Pos { story: StoryRef::Body, path: Path(vec![fillers as u32 + 1, 0, 0, 0]), off: 0 };
+        [h, l.caret(&first).unwrap().page]
+    };
+    // Find a filler count that leaves the heading room for itself plus a few table
+    // rows on the first page: without the chain the table starts there (control),
+    // with it the table starts on the second page and the heading stays on the first.
+    let fit = (0..80)
+        .find(|n| pages(*n, false) == [0, 0] && pages(*n, true) == [0, 1])
+        .expect("a filler count that leaves room for the heading and a few rows");
+    assert_eq!(pages(fit, false), [0, 0], "control: no cell chain, the table starts below the heading");
+    assert_eq!(pages(fit, true), [0, 1], "the chained table starts fresh; the heading stays: {fit}");
+}
 #[test]
 fn keep_with_next_carries_the_heading_when_widow_control_moves_the_next_paragraph() {
     crate::test_fonts();

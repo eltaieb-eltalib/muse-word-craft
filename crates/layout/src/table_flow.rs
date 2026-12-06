@@ -253,7 +253,27 @@ pub(crate) fn place_table(ctx: &mut Ctx, pb: &mut PageBuilder, t: &wordcraft_doc
     {
         let need = table_start_need(ctx, t, block, width);
         let remaining = pb.bottom - pb.y;
-        if need > remaining + 0.01 {
+        // H-cell-gated whole-table rule (Round 65): when the table's cell
+        // paragraphs carry keepNext in a chain running through every row but
+        // the last — the first cell's first paragraph of each such row keeps
+        // with the next row, as `row_keeps_next` reads it — Word keeps the
+        // whole chain together, so a table that cannot fit whole in the room
+        // left starts on a fresh page, leaving the heading where it is. The
+        // ungated whole-table comparison is refuted by SM tbl25 (Word keeps
+        // its heading + table together on p7 although the table exceeds a
+        // page), and tbl25 carries keepNext on 0 of its 82 cell paragraphs.
+        // The gate is the row chain, not a cell-paragraph fraction: the
+        // fraction does not separate the cases (SM tbl255 40/45 stays
+        // together while doc2 Likert tables 36/42 are isolated, and doc2
+        // tbl46 12/14 stays together at the same fraction as the Likert
+        // tables) — what separates them is the chain together with the fit:
+        // every together-table with a chain fits after its heading, and every
+        // isolated table has a chain and does not fit. Gated on all rows
+        // can't-split: the observed isolated tables are all can't-split, and
+        // a splittable table's whole-table height is not a fit test.
+        let total: f32 = tl.rows.iter().map(|r| r.height).sum();
+        let h_chain = tl.rows.len() >= 2 && t.rows.iter().all(|r| r.props.cant_split) && tl.rows[..tl.rows.len() - 1].iter().all(row_keeps_next);
+        if need > remaining + 0.01 || (h_chain && total > remaining + 0.01) {
             pb.advance(block, body_top);
         }
     }
