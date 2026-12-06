@@ -135,6 +135,28 @@ fn row_keeps_next(row: &table::RowLayout) -> bool {
         .unwrap_or(false)
 }
 
+/// Whether a table's cell paragraphs carry keepNext in a chain running
+/// through every row but the last (Round 65): at least two rows, all rows
+/// can't-split, and every row but the last keeps with the next row, read
+/// through `row_keeps_next` (the first paragraph of the row's first cell).
+/// The gate is the row chain, not a cell-paragraph fraction: the fraction
+/// does not separate the cases (SM tbl255 stays together at 40/45 while
+/// doc2 Likert tables are isolated at 36/42).
+fn h_chained(t: &wordcraft_doc::Table, tl: &table::TableLayout) -> bool {
+    tl.rows.len() >= 2 && t.rows.iter().all(|r| r.props.cant_split) && tl.rows[..tl.rows.len() - 1].iter().all(row_keeps_next)
+}
+
+/// The whole-table total and the H-chain gate for a table, from a look-ahead
+/// layout that restores the counters afterwards, as `table_start_need` does
+/// (Round 66: `keep_together` needs the total before the table is placed).
+pub(crate) fn table_total_and_chain(ctx: &mut Ctx, t: &wordcraft_doc::Table, block: usize, width: f32) -> (f32, bool) {
+    let (counters, eq_count) = (ctx.counters.clone(), ctx.eq_count);
+    let tl = table::layout_table(ctx, StoryRef::Body, t, &[block as u32], width, 1);
+    (ctx.counters, ctx.eq_count) = (counters, eq_count);
+    let total: f32 = tl.rows.iter().map(|r| r.height).sum();
+    (total, h_chained(t, &tl))
+}
+
 /// The cut that leaves every row of a nested table marked "can't split" whole: just below the
 /// top of the highest such row the cut at `room` runs through, moved up again while it runs
 /// through another one (Word moves such a row on with the rest of the outer row, observed in the
@@ -272,7 +294,7 @@ pub(crate) fn place_table(ctx: &mut Ctx, pb: &mut PageBuilder, t: &wordcraft_doc
         // can't-split: the observed isolated tables are all can't-split, and
         // a splittable table's whole-table height is not a fit test.
         let total: f32 = tl.rows.iter().map(|r| r.height).sum();
-        let h_chain = tl.rows.len() >= 2 && t.rows.iter().all(|r| r.props.cant_split) && tl.rows[..tl.rows.len() - 1].iter().all(row_keeps_next);
+        let h_chain = h_chained(t, &tl);
         if need > remaining + 0.01 || (h_chain && total > remaining + 0.01) {
             pb.advance(block, body_top);
         }

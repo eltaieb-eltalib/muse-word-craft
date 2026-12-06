@@ -8,7 +8,7 @@ use super::floats::{
 use super::notes::{DECOR_STORY, NoteBox, para_notes};
 use super::page::{PageBuilder, PageFrame, item_bottom};
 use super::placed::Placed;
-use super::table_flow::table_start_need;
+use super::table_flow::{table_start_need, table_total_and_chain};
 use super::{
     Arc, Block, Counters, Document, HashMap, InlineObject, Level, LineEnd, Page, ParaLayout, Paragraph, Path, Rect, StoryRef, TextDirection,
     ViewMode, outline, para,
@@ -649,6 +649,38 @@ impl<'a> Flow<'a> {
         // (Against the whole column: balanced columns grow to hold it.)
         // With the 0.01 pt of slack the other fit checks take. Balancing from Word 2013's layout
         // keeps the lines and the next paragraph together at the top of a column too (#6821).
+        // A keepNext heading before an H-chained table moves with the chain
+        // (Round 66): when the table's whole total does not fit in the room
+        // left once the heading is placed, the heading goes to a fresh page.
+        // The ordinary keep above cannot move it: its need is only the
+        // table's start need, and its next-room check refuses a need larger
+        // than one page, which a whole-table total can exceed (doc2 tbl44:
+        // need 704 pt against a 648 pt room). The table is placed again from
+        // the fresh page by `place_table`, which may advance it once more and
+        // leave the heading alone — exactly Word's shape for the isolated
+        // headings (doc2 tbl44 and the Likert titles) — and never a blank
+        // page: the heading occupies its page. The single-advance variant
+        // (heading with the table on one fresh page) is refuted 5/36 on the
+        // decision table; the sequential one is clean 36/36. The move needs
+        // the heading NOT to be fresh: on a fresh page the whole-table total
+        // still does not fit, so `keep_again` would ask again and advance
+        // forever. A heading already at the top stays (doc2 tbl42), and its
+        // table is left to the table-side rule.
+        if rp.keep_next
+            && !closes_page
+            && !self.fresh(pb)
+            && !pb.web
+            && let Some(Block::Table(t)) = ctx.doc.body.get(self.block + 1).map(|b| &**b)
+            && t.props.float.is_none()
+        {
+            let (total, h_chain) = table_total_and_chain(ctx, t, self.block + 1, self.laid_width);
+            if h_chain && total > pb.bottom - (pb.y + height + gap) + 0.01 {
+                pb.advance(self.block, self.body_top);
+                unjoin(ctx, self.p);
+                pb.y += rp.space_before.min(0.0);
+                return rp.space_before.min(0.0);
+            }
+        }
         if pb.y + need > pb.bottom + 0.01 && (!self.fresh(pb) || Self::strict_widow_control(ctx, pb)) && need <= pb.next_room(self.body_top) {
             pb.advance(self.block, self.body_top);
             unjoin(ctx, self.p);
