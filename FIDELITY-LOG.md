@@ -5,6 +5,41 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 38: floor-vs-ceiling separator — best partial rule R1 (49/64) + phase-model boundary errors identified; Group-B DROP discriminator refuted; dec=+2 fixes rejected — measurement-only, no engine fix
+
+Report: `fixes-round38.md`. **No engine fix shipped; r61 numbers stand (mean
+SSIM 0.9821, median 0.9804, min 0.9626 p91, 100 pp, 0 improved / 0 regressed).**
+Host-side only (probe34 Word run still blocked; VM stayed down). Built a
+45-feature table over the 275 decision chunks (also corrected round 37's
+`at_top`, which was True for all 275 rows — a `bool("false")` bug; real value
+76 True / 199 False). **No clean floor-vs-ceiling separator exists.**
+Best partial: **R1 — ceiling ⟺ bold AND vmod > 0.0325 AND (φ > 0.035 OR
+lines_above ≤ 1): TP 49, FP 9, FN 15.** Clean inside bold pitch 39.902
+(φ ≥ 0.05: vmod > 0.033, 0 errors on 30 C / 8 F; φ = 0.02: + lines ≤ 1,
+0 errors on 5 C / 24 F) and bold 14 pt is 13/13 ceiling — but R1 fails on
+the 9 non-bold ceilings (chapter-start pages p12/p77–79, desc_mod 0.088)
+and 6 bold ceilings, and does not work at phase 0.02 (the engine's current
+phase). Ceiling is NOT a missed phase jump (Word's phase equals the model
+phase for 60/62 ceilings) and does NOT propagate (isolated single `C`s per
+page). **Group-B "follows a table" discriminator REFUTED** (54/59 drops
+follow body text, like all 20 false drops); a φ ≤ 0.05 gate separates pitch
+39.785 nearly cleanly (40/41 drops kept, 0/10 false, 1 error: blk57) but
+pitch 20.970 does not split at all. **Height-model boundary: the 4 BAD pages
+(p24, p82, p83, p85) are NOT a T mis-estimate** (T = 163–164 plateau, same 4
+BAD; p24/p83/p85 start at phase 0.05, p82's 2nd transition is one line late
+after a table); origin confirmed first baseline (68/72 vs 11/72 line-top,
+8/72 margin-72); table pages 86–89 have 9 Word transitions vs 2–3 predicted
+— lead: accumulate height over ALL page lines incl. table rows. **dec=+2:
+both fixes rejected with numbers** — widening the DROP desc edge 0.05 →
+0.047 fixes 0/6, makes 3 worse (−0.27 → −0.39 etc.) and newly breaks 39
+chunks; a bold-heading +2 rule hits 77 chunks (39 ceiling / 32 floor / 6 +2).
+**Combined pipeline (phase + R1 + DROP φ-gate): 114 → 227/275 first baselines
+exact, 125 improved, 18 regressed — best yet, but NOT shippable** (5 R1
+false-positive floors, 5 non-bold ceiling misses, 6 pitch-20.970 false DROPs,
+blk57 gate casualty, blk265 boundary). Under it p86–89 and p91 go fully exact
+and p12 blk35 is fixed exactly; the remaining p12 problem is its three
+non-bold ceilings (blk37/38/39).
+
 ## 2026-12-06 — Round 37: post-table gap isolated (not a table error); p12 isolated (not a section-start error); phase mechanism confirmed, ceiling rule missing — measurement-only, no engine fix
 
 Report: `fixes-round37.md`. **No engine fix shipped; r61 numbers stand (mean
