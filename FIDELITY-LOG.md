@@ -5,6 +5,47 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 45: tm_match off-by-one FIXED, decision data rebuilt (1088 lines) — step-quantization model tested and REFUTED — measurement-only, NO engine change
+
+Report: `fixes-round45.md`. **No engine code changed: no step variant meets
+the ship gate (it must beat v3.1 on the two lines v3.1 regresses, blk174 k1
+and blk192 k1, without losing anything else), so per the round rule this
+was measurement-only; r61 numbers stand (mean SSIM 0.9821 at 150 dpi,
+0.9829 at 300 dpi, min 0.9626 p91, 100 pp).** The Round-44 tooling debt is
+closed: `tm_match.py` line 32 fixed (`n = l1−l0`, l1 exclusive — the old
+`+1` invented one phantom WC line per chunk), the matching re-run, and the
+decision data rebuilt (`lines45.json`, `features45.json` in
+`~/workspace/r45-scratch/`; `tm_table.pre-r45.json` is the pre-fix backup).
+lines45 = lines43 minus exactly the phantom `(18,83,3)` — every other line
+identical; only blk83 p18's dys-derived fields changed in features45
+(`tm_drift` 0.195→0.01). v3.1 re-scored on the rebuilt data is
+**byte-identical** (806/813 non-first, 1061/1088 projected, same 7 errors,
+292 fixed / 2 regressed vs r61), and the Round-39 phase model re-checks
+identically (**269/269 chunk phases, 1041/1041 body baselines** — the
+phantom sat at y≈750, outside the 70–640 body window). The
+step-quantization model (Word's STEPS quantized to pitch + m·0.12 with
+cumulative n) was formalised and tested in every specified form with
+odd↔even held-out splits: **best step model Model A anchor δ=+0.005,
+707/813 (86.9%)** vs v3.1's 806/813; free-running sequential Model B
+collapses to 185/813 (22.8%); literal variant (a) is **provably identical
+to r61** (Q-round prediction = dec on all 813 lines); variant (b)
+cumulative-dec 374/813; variant (c) cumulative-N 67/135. The step sign is
+necessary but not sufficient (F8: `dvmod_step`>0.06 gives Δn=+1 in 125
+cases and 0 in 129 — a coin flip). The step rule fixes 3 of v3.1's 7
+errors (blk174/192/279 k1) but **no gate selects them without regressions**
+(best: `pitch≠39.785`, TP=3 FP=9; `vp>0.15 & dec==+1`, TP=2 FP=2). The
+best honest free-running combination (v3.1 + ceil2 gate vmod>0.115) reaches
+807/813 (projected 1062/1088, 0 new regressions) by fixing only blk39 k1
+— a gate fitted on the document's single non-first +2 line, not shipped.
+The blk76 −2 gate looked 0-error teacher-forced but **never fires
+free-running** (it needs the true k1=−1; the engine predicts 0). The only
+combination fixing both regressed lines (C4) regresses 9 lines total and
+scores 1052/1088. **What remains:** the 4 missed ceilings are now proven
+inseparable on layout AND step features; the ceil2 gate needs a second
+document with another non-first +2 to validate; blk76's sequential drop,
+the la-vs-is_cont ambiguity, the six +2 headings, and the save round-trip
+are still open; probe34/probe40 still blocked on the user's go-ahead.
+
 ## 2026-12-06 — Round 44: per-line rule fitted cleanly (v3.1, 1061/1088) — measurement-only, NO engine change
 
 Report: `fixes-round44.md`. **No engine code changed: v3.1 does not meet
