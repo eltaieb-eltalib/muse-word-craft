@@ -5,6 +5,45 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 43: new-feature discriminator research (blk191 / blk272) + the per-line decision model — measurement-only, NO engine change
+
+Report: `fixes-round43.md`. **No engine code changed: no CLEAN (0-error +
+mechanism) discriminator emerged, so per the round rule this was
+measurement-only; r61 numbers stand (mean SSIM 0.9821 at 150 dpi, 0.9829
+at 300 dpi, min 0.9626 p91, 100 pp).** The round's major discovery is
+structural: **all 1089 matched body lines sit exactly on the solved phase
+grid (max |resid| 0.000017), but 298 of 814 non-first lines (36.6%, in 105
+chunks) differ from their chunk's first-line decision** — the engine's
+per-chunk `baseline_shift` is wrong on over a third of later lines (r61
+per-line exact 630/1089 = 57.9%; r41b-per-chunk 771/1089 = 70.8%). A
+fitted per-line decision tree (layout-only, depth ≤ 4; content features
+add nothing) reaches 91.9% train / 84.9% held-out (odd→even pages) on
+non-first lines (vs 63.4% per-chunk baseline; fixes 271 lines, breaks
+39) — a fitted model, not a clean rule, so it does not ship. Its top
+split is **vmod_phi = vmod + φ** (the ideal's offset from the nearest
+lower multiple of 0.12 on the absolute grid): DROP iff bands AND
+vmod_phi < 0.0932 gives err 119/1089 (vs 149 for the old vmod+φ-gate
+form); first lines err 13, or 10 with the G1 gate — but the combined
+first-line projection (246/275) does not beat r41b's 255/275, and the G1
+table override HURTS under vmod_phi (3 FNs fixed, 6 FPs added). The
+blk110/blk117 φ=0.07 contradiction stands: same (vmod, φ), different n.
+**blk191:** all three lines floor in Word ([0,0,0]); per-line R1 would
+wrongly ceiling only line 0 (the FP remains) instead of all 3. **blk272:**
+offsets [−1, 0] — Word drops only line 1, so even a perfect Group-B
+first-line discriminator cannot make it exact under the per-chunk model.
+blk260's later drops (lines 1, 5) are missed by the tree. The ±2 lines:
+blk39 k1 (+2) and blk76 k2 (−2) are explained by sequential
+ceiling/floor of the sequential ideal; **blk83 k3 (−2) is verified real
+(Word baseline 750.22 in word-tm p18) but sequential-unexplainable.**
+Cumulative drift does NOT explain the six +2 headings (best_err 3–7 on
+cum_dy/cum_intra/drift_since_jump; dy0/woff0 separations are circular).
+The part-A blk191 "0-error" later-line claim was destroyed by an
+effective-n audit (only 6/51 TP ceilings are multi-line); drift
+correlates with dec globally. An RTL-direction bug in the first-line
+content feature (bullet-led lines treated as LTR) was found and fixed;
+content does not separate either target. Host-side only, VM stayed
+down, fonts verified present, reference md5s unchanged.
+
 ## 2026-12-06 — Round 42: 300-dpi SSIM arbiter test + exact-input discriminator search (blk191 / blk272) + the six dec=+2 headings — measurement-only, NO engine change
 
 Report: `fixes-round42.md`. **No engine code changed: steps 2–3 found no
