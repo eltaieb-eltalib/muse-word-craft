@@ -363,6 +363,8 @@ pub(crate) struct ShiftInputs {
     pub bold_first: bool,
     /// Lines already placed above this chunk on the page (R1, Group-B gate).
     pub lines_above: usize,
+    /// Whether a table sits above this chunk on the page (Group-B gate).
+    pub table_above: bool,
 }
 
 /// The render-time baseline shift that puts a chunk's first baseline on Word's grid: the
@@ -422,6 +424,16 @@ pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32, allo
     // split by phase, so the gate is 39.785-only — it does not touch the
     // Group-B false drops.
     let drop = if drop && (pitch - 39.785).abs() < 0.01 && phase > 0.05 && vmod > 0.02 { false } else { drop };
+    // Round 41 (f): Group-B gate — pitch 20.970 (SA11 1.15×) drops only above
+    // a table or early on the page (rounds 38–39: 27 firers, 16 true / 11
+    // false; table_above is one-sided 9 true / 0 false, and lines_above ≤ 7
+    // keeps the same 15 true / 4 false as chunk_idx ≤ 3.5 — the kept sets are
+    // identical on all 27 firers, and lines_above is the engine-side form of
+    // chunk_idx, which the emit site cannot count directly. The kept false
+    // drops (blk228/229/257/283) sit early with few lines above; the one lost
+    // true drop is p95 blk272, lines_above 8 with no table above. The gate is
+    // 20.970-only: other pitches drop wherever the DROP rule fires.)
+    let drop = if drop && (pitch - 20.970).abs() < 0.01 && !(inputs.table_above || inputs.lines_above <= 7) { false } else { drop };
     // Round 40 (b): R1 ceiling rule (see the doc comment above).
     let ceil = inputs.bold_first && vmod > 0.0325 && (phase > 0.035 || inputs.lines_above <= 1);
     let target = if drop && ceil {
@@ -460,6 +472,19 @@ fn lines_above_on_page(pb: &PageBuilder, v: f32) -> usize {
         }
     }
     n
+}
+
+/// Whether a table sits above `v` on the current page (round 41 (f)): any
+/// body-story table cell whose bottom is at or above `v` (within 0.5 pt).
+/// The measured Group-B gate (rounds 38–39) reads "a table above on the page"
+/// from the table spans' bottoms, so the bottom — not the top — is what
+/// counts: a table below the chunk does not count, and neither does one
+/// continuing past it (its bottom sits below `v`). Tables are placed in flow
+/// order, so a table above this chunk in the document is already on the page
+/// when this runs, as `place_table` pushes its cells straight into it.
+fn table_above_on_page(pb: &PageBuilder, v: f32) -> bool {
+    let Some(page) = pb.pages.last() else { return false };
+    page.items.iter().any(|it| matches!(it, Placed::Cell { story: StoryRef::Body, rect, .. } if rect.bottom() <= v + 0.5))
 }
 
 /// Whether a table cell's first baseline drops one grid step below the floor (round 30).
@@ -1063,13 +1088,14 @@ impl<'a> Flow<'a> {
                         // digit-led headings).
                         let bold_first = first_run_bold(self.p);
                         let lines_above = lines_above_on_page(pb, v);
+                        let table_above = table_above_on_page(pb, v);
                         chunk_baseline_shift(
                             v,
                             first.height,
                             first.text_asc,
                             first.text_desc,
                             allow_drop,
-                            ShiftInputs { bold_first, lines_above, ..Default::default() },
+                            ShiftInputs { bold_first, lines_above, table_above },
                         )
                     }
                     _ => 0.0,

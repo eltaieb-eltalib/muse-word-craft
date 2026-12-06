@@ -15193,12 +15193,44 @@ fn pitch_39_785_drop_is_gated_by_phase() {
     // Phase 0.07 (v = 500.02): floor 499.99, vmod 0.03 — gated, floors to 499.99.
     let shift = chunk_baseline_shift(500.02, 39.785, 13.01, 5.11, true, ShiftInputs { lines_above: 9, ..Default::default() });
     assert!((500.02 + shift - 499.99).abs() < 0.01, "39.785 at phase 0.07 with vmod 0.03 should floor to 499.99, got {}", 500.02 + shift);
-    // Pitch 20.970 at phase 0.07 still drops (Group-B is not gated).
-    let shift = chunk_baseline_shift(500.0, 20.970, 12.977, 5.258, true, ShiftInputs { lines_above: 9, ..Default::default() });
+    // Pitch 20.970 at phase 0.07 still drops (Group-B is not gated by the
+    // phi-gate) — with a table above it, as the round-41 Group-B gate
+    // requires (without one, and with lines_above 9, it floors).
+    let shift = chunk_baseline_shift(500.0, 20.970, 12.977, 5.258, true, ShiftInputs { lines_above: 9, table_above: true, ..Default::default() });
     assert!((500.0 + shift - 499.87).abs() < 0.01, "20.970 at phase 0.07 should still drop to 499.87, got {}", 500.0 + shift);
     // Pitch 39.80 (outside the ±0.01 window) at phase 0.07 still drops.
     let shift = chunk_baseline_shift(500.0, 39.80, 13.01, 5.11, true, ShiftInputs { lines_above: 9, ..Default::default() });
     assert!((500.0 + shift - 499.87).abs() < 0.01, "39.80 at phase 0.07 should still drop to 499.87, got {}", 500.0 + shift);
+}
+
+/// Group-B gate (round 41 (f), rounds 38–39): a pitch-20.970 line in the drop
+/// zone (pitch remainder 0.090, ascent 0.017, descent 0.098, vmod 0.04) drops
+/// only above a table or early on the page. With a table above it drops; with
+/// none it drops while lines_above ≤ 7 (the engine-side form of the measured
+/// chunk_idx ≤ 3.5 — the kept sets are identical on all 27 thesis firers)
+/// and floors at lines_above 8 (thesis p95 blk272 is the one true drop lost,
+/// lines_above 8 with no table above). The gate is pitch-specific: a 39.785
+/// line with the same vmod drops with no table above and lines_above 9.
+#[test]
+fn pitch_20_970_drop_is_gated_by_table_or_early_page() {
+    use crate::flow::{ShiftInputs, chunk_baseline_shift};
+    // Phase 0.05 (v = 299.97): floor 299.93, vmod 0.04 — drops to 299.81.
+    // Table above: drops.
+    let shift = chunk_baseline_shift(299.97, 20.970, 12.977, 5.258, true, ShiftInputs { lines_above: 9, table_above: true, ..Default::default() });
+    assert!((299.97 + shift - 299.81).abs() < 0.01, "20.970 with a table above should drop to 299.81, got {}", 299.97 + shift);
+    // No table, lines_above 7: drops (early on the page).
+    let shift = chunk_baseline_shift(299.97, 20.970, 12.977, 5.258, true, ShiftInputs { lines_above: 7, ..Default::default() });
+    assert!((299.97 + shift - 299.81).abs() < 0.01, "20.970 with lines_above 7 should drop to 299.81, got {}", 299.97 + shift);
+    // No table, lines_above 8: gated, floors to 299.93.
+    let shift = chunk_baseline_shift(299.97, 20.970, 12.977, 5.258, true, ShiftInputs { lines_above: 8, ..Default::default() });
+    assert!((299.97 + shift - 299.93).abs() < 0.01, "20.970 with lines_above 8 should floor to 299.93, got {}", 299.97 + shift);
+    // No table, lines_above 9: gated, floors to 299.93.
+    let shift = chunk_baseline_shift(299.97, 20.970, 12.977, 5.258, true, ShiftInputs { lines_above: 9, ..Default::default() });
+    assert!((299.97 + shift - 299.93).abs() < 0.01, "20.970 with lines_above 9 should floor to 299.93, got {}", 299.97 + shift);
+    // Pitch 39.785 at the same spot drops with no table above and
+    // lines_above 9 (the gate is 20.970-only).
+    let shift = chunk_baseline_shift(299.97, 39.785, 13.01, 5.11, true, ShiftInputs { lines_above: 9, ..Default::default() });
+    assert!((299.97 + shift - 299.81).abs() < 0.01, "39.785 with no table above should still drop to 299.81, got {}", 299.97 + shift);
 }
 
 /// A centered paragraph does not drop (round 32): probe32 A1/A2/A3 and the thesis
