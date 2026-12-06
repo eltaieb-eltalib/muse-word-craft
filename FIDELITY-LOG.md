@@ -5,6 +5,31 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 41: narrower gates for the 4 pages Round 40 regressed (p12, p92, p95, p78) — implemented, measured exactly as predicted on first baselines (255/275), then REVERTED — 2 pages regress in SSIM >0.002
+
+Report: `fixes-round41.md`. **Package implemented (Round-40 re-application
+`8b2dd80`/`c90b25f`/`a56f671`/`23e7658` + gates G1–G5
+`0e84b4b`/`9098e91`/`a8ab7c4`/`7f280d6`/`53cf7f6`/`9c4539c`/`aeffeb3`),
+measured, then reverted in full (`885d0a6`); r61 numbers stand (mean SSIM
+0.9821, median 0.9804, min 0.9626 p91, 100 pp).** Tm-exact on the r41b render:
+**114 → 255/275 exact, 149 improved, 5 regressed — exactly the step-1
+prediction, engine shift == pipeline prediction 275/275** (after a 1e-4
+epsilon fix to the G4 top-mod exclusion, diagnosed from the anchor dump:
+the decision data's 3-decimal inputs hid the engine's real blk267 top_mod
+0.0800019 against its f32 grid). SSIM mean 0.9821 → 0.9828, 10 pages up
+>0.002 (p12 +0.0048 and p92 +0.0010 fixed) — but **2 pages regressed
+>0.002** (p78 −0.0051, p95 −0.0023), which the ship rule forbids. The
+regressions are not isolable: p78's is the inseparable R1 false positive
+blk191 (and fixing its other two chunks still left it worse than r63's
+−0.0023 — SSIM is non-monotonic in chunk exactness at 150 dpi), p95's is
+blk272, the one true DROP the G1 gate knowingly sacrifices. **Durable
+lesson: decision data rounded to 3 decimals cannot resolve thresholds
+finer than ~0.003 pt — re-check any such gate against the engine's exact
+anchor-dump inputs.** Revert verified: reverted render byte-identical to
+the r64 (r61) render, Tm 114/114/0, SSIM 0.9821 per-page identical to r61.
+Host replacement mid-round wiped the fonts again (reinstalled, md5s
+verified) and interrupted a release build (rebuilt).
+
 ## 2026-12-06 — Round 40: solved phase + R1 + DROP φ-gate implemented, measured exactly as predicted on first baselines (237/275), then REVERTED — 4 pages regress in SSIM >0.002
 
 Report: `fixes-round40.md`. **Package implemented (d6d2cf4/cbb2a4f/95bfa2c/
