@@ -15192,17 +15192,20 @@ fn justified_arabic_lines_stretch_spaces_not_words() {
     assert!(span_w(&just) > span_w(&left) + 1.0, "justified line is not stretched");
 }
 
-/// A centred fixed-layout table with no explicit width floors every column at an equal share
-/// of the available width, as Word does: a column narrower than `avail / ncols` is widened to
-/// the share, and a wider one keeps its grid width. (Round 9: the thesis's auto-width tables
-/// — all centred — render 21–27% wider in Word than their grid: grid [141.75, 85.05, 113.4]
-/// renders [156, 156, 156] = 468/3, grid [170.1, 85.05, 85.05, 70.85, 70.85] renders
-/// [170.1, 93.6, 93.6, 93.6, 93.6] = max(grid, 468/5) — and WordCraft rendered them at the
-/// grid width, which is what made pp 87/88/89/91 the worst pages. A table with an explicit
-/// width keeps it, and a non-centred fixed table without a width keeps its grid — both are
-/// Word-measured — so only the centred auto-width case is floored.)
+/// A centred fixed-layout table with no explicit width keeps its grid columns, as Word does:
+/// a column narrower than `avail / ncols` is NOT widened to the share. (Round 9 floored the
+/// columns at an equal share, reading the thesis's auto-width tables — grid [141.75, 85.05,
+/// 113.4] rendering [156, 156, 156] = 468/3 — as a floor; Round 63's gate scan proved that
+/// reading was a misattribution: every SM table in the gate has uniform tcW equal to exactly
+/// `avail / ncols`, so the Round 11 widest-cell rule already produces those renders, and the
+/// floor changes nothing on the SM thesis. The only tables in the corpus where the floor
+/// changes anything are doc2's TOC tables (body[42]/[44]/[46]: grid [411.0, 56.7]), and Word
+/// renders those at the grid — col 1 is 56.7 pt, its digits centred at 100.5 pt — not floored
+/// to 234 pt. A table with an explicit width keeps it, and a non-centred fixed table without
+/// a width keeps its grid — both are Word-measured — so only the centred auto-width case was
+/// ever floored, and now it keeps its grid too.)
 #[test]
-fn fixed_auto_width_table_floors_columns_at_an_equal_share() {
+fn fixed_auto_width_table_keeps_its_grid_columns() {
     crate::test_fonts();
     let mut t = Table::new(1, 3, 468.0);
     t.grid = vec![100.0, 100.0, 200.0];
@@ -15225,13 +15228,13 @@ fn fixed_auto_width_table_floors_columns_at_an_equal_share() {
         widths
     };
     let centred = widths(t.clone());
-    // The two 100 pt columns are floored to the 468/3 = 156 pt share; the 200 pt column
-    // keeps its grid width. Without the floor they would measure 100 pt.
+    // The two 100 pt columns keep their grid width; the floor would widen them to the
+    // 468/3 = 156 pt share. The 200 pt column keeps its grid width either way.
     assert_eq!(centred.len(), 3, "three cells in the row, got {centred:?}");
-    assert!((centred[0] - 156.0).abs() < 0.5, "first narrow column floored to 156, got {}", centred[0]);
-    assert!((centred[1] - 156.0).abs() < 0.5, "second narrow column floored to 156, got {}", centred[1]);
+    assert!((centred[0] - 100.0).abs() < 0.5, "first narrow column keeps 100 pt, got {}", centred[0]);
+    assert!((centred[1] - 100.0).abs() < 0.5, "second narrow column keeps 100 pt, got {}", centred[1]);
     assert!((centred[2] - 200.0).abs() < 0.5, "wide column keeps its 200 pt grid width, got {}", centred[2]);
-    // The same table left-aligned is not floored: it keeps its grid.
+    // The same table left-aligned keeps its grid too.
     let mut plain = t;
     plain.props.align = None;
     let uncentred = widths(plain);
@@ -15239,6 +15242,19 @@ fn fixed_auto_width_table_floors_columns_at_an_equal_share() {
     assert!((uncentred[0] - 100.0).abs() < 0.5, "left-aligned narrow column keeps 100 pt, got {}", uncentred[0]);
     assert!((uncentred[1] - 100.0).abs() < 0.5, "left-aligned narrow column keeps 100 pt, got {}", uncentred[1]);
     assert!((uncentred[2] - 200.0).abs() < 0.5, "left-aligned wide column keeps 200 pt, got {}", uncentred[2]);
+    // The doc2 TOC-table shape (body[42]: grid [411.0, 56.7]) keeps its grid in Word:
+    // col 1 is 56.7 pt wide, not floored to the 468/2 = 234 pt share.
+    let mut toc = Table::new(1, 2, 468.0);
+    toc.grid = vec![411.0, 56.7];
+    for (cell, w) in toc.rows[0].cells.iter_mut().zip([411.0, 56.7]) {
+        cell.props.width = Some(w);
+    }
+    toc.props.fixed = true;
+    toc.props.align = Some(Align::Center);
+    let toc_widths = widths(toc);
+    assert_eq!(toc_widths.len(), 2, "two cells in the row, got {toc_widths:?}");
+    assert!((toc_widths[0] - 56.7).abs() < 0.5, "TOC narrow column keeps 56.7 pt, got {}", toc_widths[0]);
+    assert!((toc_widths[1] - 411.0).abs() < 0.5, "TOC wide column keeps 411 pt, got {}", toc_widths[1]);
 }
 
 /// Word kerns a run only when Kerning for fonts (`w:kern`) is set and the font is at least that

@@ -562,29 +562,11 @@ fn table_frame(ctx: &mut Ctx, t: &Table, avail: f32, depth: usize, style: Option
         grid.iter_mut().for_each(|w| *w *= k);
         total = avail;
     }
-    // A centred fixed-layout table with no explicit width (`tblW` auto) floors every column
-    // at an equal share of the available width: Word never leaves a column narrower than
-    // `avail / ncols`, however narrow its grid is (measured in Word 2013 on the SM thesis,
-    // whose tables are all centred: grid [141.75, 85.05, 113.4] renders [156, 156, 156] =
-    // 468/3; grid [170.1, 85.05, 85.05, 70.85, 70.85] renders [170.1, 93.6, 93.6, 93.6,
-    // 93.6] = max(grid, 468/5); grid [99.2, 85.05, 85.05, 85.05, 85.05] renders
-    // [99.2, 93.6, 93.6, 93.6, 93.6]). Columns already wider than the share keep their grid
-    // width, and the table centres on the wider total, running into the margins as in Word.
-    // A table with an explicit width keeps it (the `target` branch above), so this only
-    // applies when there is none — and only to centred tables: a non-centred fixed table
-    // without a width keeps its grid (measured in Word for the percentage-widths table in
-    // `percentage_cell_widths_size_the_columns_whichever_rows_ask`), and percentage cell
-    // widths size the columns exactly, so they are left alone too.
-    if target.is_none()
-        && t.props.fixed
-        && matches!(t.props.align, Some(Align::Center))
-        && avail > 0.0
-        && !t.rows.iter().flat_map(|r| r.cells.iter()).any(|c| c.props.width_pct.is_some())
-    {
-        let share = avail / ncols as f32;
-        grid.iter_mut().for_each(|w| *w = w.max(share));
-        total = grid.iter().sum();
-    }
+    // A centred fixed-layout table with no explicit width keeps its grid columns: Word does
+    // not floor a column at `avail / ncols` (Round 63: the Round 9 floor was a misattribution —
+    // every SM table in the gate has uniform tcW equal to exactly `avail / ncols`, so the
+    // widest-cell rule already produces those renders; the only tables the floor changes are
+    // doc2's TOC tables, and Word renders those at the grid [411.0, 56.7], not floored).
     // The reading view reflows to its column, so even a table with its own width fits it (#7988).
     if ctx.opts.view == ViewMode::Read && total > avail && avail > 0.0 {
         let k = avail / total;
