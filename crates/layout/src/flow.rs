@@ -474,6 +474,21 @@ pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32, allo
     let top_mod = (f64::from(v) - f64::from(asc)).rem_euclid(grid);
     let desc_mod = f64::from(desc).rem_euclid(grid);
     let ceil = ceil && !(top_mod <= 0.08 && desc_mod >= 0.058);
+    // Round 41 (i): non-bold ceiling — the r61 engine only ceilings bold
+    // chunks, but the thesis has 9 non-bold chunks Word ceilings (dec +1):
+    // their pitch remainder is small (pitch_mod < 0.023 — pitches 26.523,
+    // 30.502, 33.252) and their remainder large (vmod ≥ 0.05), a pair that
+    // catches 8 of the 9 with only one false ceiling (thesis p79 blk197, 2
+    // lines); the 9th (p81 blk206, a 20.970 caption) is not caught. The
+    // threshold is 0.023, not 0.022: pitch 30.502's pitch_mod is 0.0220008
+    // in f32. The vmod is f64, as the grid math (thesis p12 blk37's vmod
+    // is 0.0500073). Bold chunks are excluded — a bold chunk at these
+    // pitches already ceilings through R1, and the rule must not ceiling
+    // bold chunks R1 floors (thesis p1 blk3). A DROP can never co-fire:
+    // the DROP rule needs pitch_mod > 0.06.
+    let pitch_mod = f64::from(pitch).rem_euclid(grid);
+    let vmod64 = v64 - floor;
+    let ceil = ceil || (!inputs.bold_first && pitch_mod < 0.023 && vmod64 >= 0.05);
     let target = if drop && ceil {
         floor
     } else if drop {

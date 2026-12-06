@@ -15281,6 +15281,35 @@ fn r1_ceiling_is_excluded_by_top_mod() {
     assert!((300.03 + shift - 300.05).abs() < 0.01, "desc_mod 0.047 should ceiling to 300.05, got {}", 300.03 + shift);
 }
 
+/// Non-bold ceiling (round 41 (i)): a non-bold line with a small pitch
+/// remainder (pitch_mod < 0.023) and a large remainder (vmod ≥ 0.05)
+/// ceilings. Pinned on the thesis case that drove it — p12 blk38 (v =
+/// 494.44, pitch 26.523, asc 18.875, desc 7.648, non-bold, lines_above 13)
+/// — which Word ceilings to 494.47. A pitch just outside the window
+/// (30.592, pitch_mod 0.112) floors, and a bold line at the same spot floors
+/// (R1 does not fire at phase 0.02 with lines_above 5, and the rule is
+/// non-bold only) while its non-bold twin ceilings.
+#[test]
+fn non_bold_lines_ceiling_at_small_pitch_remainder() {
+    use crate::flow::{ShiftInputs, chunk_baseline_shift};
+    // Phase 0.05 (v = 300.0): floor 299.93, vmod 0.07 — non-bold pitch 26.523
+    // ceilings to 300.05.
+    let shift = chunk_baseline_shift(300.0, 26.523, 18.875, 7.648, true, ShiftInputs { lines_above: 5, ..Default::default() });
+    assert!((300.0 + shift - 300.05).abs() < 0.01, "non-bold 26.523 should ceiling to 300.05, got {}", 300.0 + shift);
+    // Thesis p12 blk38 (real values): Word ceilings it to 494.47.
+    let shift = chunk_baseline_shift(494.44, 26.523, 18.875, 7.648, true, ShiftInputs { lines_above: 13, ..Default::default() });
+    assert!((494.44 + shift - 494.47).abs() < 0.01, "p12 blk38 should ceiling to 494.47, got {}", 494.44 + shift);
+    // Pitch 30.592 (pitch_mod 0.112) at the same spot floors to 299.93.
+    let shift = chunk_baseline_shift(300.0, 30.592, 18.875, 7.648, true, ShiftInputs { lines_above: 5, ..Default::default() });
+    assert!((300.0 + shift - 299.93).abs() < 0.01, "pitch 30.592 should floor to 299.93, got {}", 300.0 + shift);
+    // Phase 0.02 (v = 138.81): floor 138.74, vmod 0.07 — the bold line floors
+    // (R1 does not fire here) while the non-bold twin ceilings to 138.86.
+    let shift = chunk_baseline_shift(138.81, 26.523, 18.875, 7.648, true, ShiftInputs { bold_first: true, lines_above: 5, ..Default::default() });
+    assert!((138.81 + shift - 138.74).abs() < 0.01, "bold 26.523 at phase 0.02 should floor to 138.74, got {}", 138.81 + shift);
+    let shift = chunk_baseline_shift(138.81, 26.523, 18.875, 7.648, true, ShiftInputs { lines_above: 5, ..Default::default() });
+    assert!((138.81 + shift - 138.86).abs() < 0.01, "non-bold 26.523 at phase 0.02 should ceiling to 138.86, got {}", 138.81 + shift);
+}
+
 /// DROP φ-gate (round 40 (c), rounds 38–39), refined round 41 (e): pitch
 /// 39.785 (SA16 1.5× regular) drops only at phase ≤ 0.05 — unless its
 /// remainder is tiny. A 39.785 line in the drop zone (pitch remainder 0.065,
