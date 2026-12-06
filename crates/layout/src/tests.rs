@@ -15021,9 +15021,11 @@ fn chunk_first_baseline_snaps_to_the_grid() {
     // descent remainder (0.098) sit just outside the round-28 bands, yet Word drops it
     // (WC 251.329, floor 251.30, Word 251.21): the widened bands must drop it, landing
     // on 251.18 — 0.03 above Word, where the floor alone left it 0.09 below.
+    // Round 40 (a): the solved phase at this height is 0.05 (v > 251.00), so the floor
+    // itself is 251.21 — Word's exact value, with no drop (vmod 0.119 ≥ 0.06).
     assert!(first_baseline_drops(20.970, 12.977, 5.258, 0.029), "the 11 pt line should drop");
     let shift = chunk_baseline_shift(251.329, 20.970, 12.977, 5.258, true);
-    assert!((251.329 + shift - 251.18).abs() < 0.01, "p91 should snap to 251.18, got {}", 251.329 + shift);
+    assert!((251.329 + shift - 251.21).abs() < 0.01, "p91 should snap to 251.21, got {}", 251.329 + shift);
     // ... but a Bold 16 line must NOT drop: its descent remainder (0.047) sits just
     // below the descent band's lower edge, and Word takes the floor there (thesis p12:
     // WC 90.875, floor 90.86, Word 90.86).
@@ -15063,6 +15065,38 @@ fn cell_first_baseline_snaps_to_the_grid() {
     // than chased with a wider band.
     let shift = cell_baseline_shift(89.02, 23.28);
     assert!((89.02 + shift - 88.94).abs() < 0.01, "C5 takes the floor under this rule, got {}", 89.02 + shift);
+}
+
+/// The grid phase follows the fixed absolute jump positions (round 40 (a), round 39:
+/// origin 83.5, T = 167.5, sizes +0.03/+0.02/+0.03 at y = 251.00, 418.53, 586.05,
+/// then repeating). The jump positions are pinned in tight intervals — J1 in
+/// (250.70, 251.21], J2 in (418.49, 419.23], J3 in (585.91, 586.30] — so the
+/// phase at a height just below a jump differs from just above it, and a baseline
+/// exactly on a jump position has not yet jumped (strict `>`).
+#[test]
+fn grid_phase_follows_the_fixed_absolute_jumps() {
+    use crate::flow::grid_phase;
+    // Below the first jump: the original 0.02 phase.
+    assert_eq!(grid_phase(84.98), 0.02);
+    assert_eq!(grid_phase(100.0), 0.02);
+    assert_eq!(grid_phase(250.70), 0.02);
+    // Exactly on J1 (251.00): not yet jumped; just past it: 0.05.
+    assert_eq!(grid_phase(251.00), 0.02);
+    assert_eq!(grid_phase(251.01), 0.05);
+    assert_eq!(grid_phase(251.329), 0.05);
+    // J2 (418.53): 0.05 below it, 0.07 above it.
+    assert_eq!(grid_phase(418.53), 0.05);
+    assert_eq!(grid_phase(418.54), 0.07);
+    // J3 (586.05): 0.07 below it, 0.10 above it.
+    assert_eq!(grid_phase(586.05), 0.07);
+    assert_eq!(grid_phase(586.06), 0.10);
+    // The cycle repeats: J4 at 753.58 (+0.03), so 0.10 below it, 0.13 above it.
+    // (Off the exact boundary: f32 cannot represent 753.58 — f32(753.58) is
+    // 753.580017…, already past the jump — so the exact-boundary value is not
+    // asserted here. No body baseline reaches this height anyway: the body
+    // bottom is 720 pt.)
+    assert_eq!(grid_phase(753.50), 0.10);
+    assert_eq!(grid_phase(753.70), 0.13);
 }
 
 /// A centered paragraph does not drop (round 32): probe32 A1/A2/A3 and the thesis

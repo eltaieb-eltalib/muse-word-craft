@@ -305,6 +305,32 @@ pub(crate) fn first_baseline_drops(pitch: f32, asc: f32, desc: f32, vmod: f32) -
     m(pitch) > 0.06 && (0.01..0.08).contains(&m(asc)) && (0.05..0.10).contains(&m(desc)) && vmod < LINE_GRID / 2.0
 }
 
+/// Round 40 (a): the grid phase as a function of the chunk's absolute first-baseline
+/// height (round 39: the phase model SOLVED). Word's jumps fire at FIXED ABSOLUTE
+/// HEIGHTS — origin 83.5 pt, period 167.5 pt, jump sizes cycling +0.03/+0.02/+0.03
+/// at y = 251.00, 418.53, 586.05 (then repeating every 167.5 pt) — not per-page
+/// from the first baseline, which resets the accumulation on pages whose first
+/// line sits far down the page (divider p24, chart pages p83–85). Chunk-first-line
+/// phase 269/269 correct on the thesis; jump positions pinned in
+/// (250.70, 251.21], (418.49, 419.23], (585.91, 586.30]. The comparison is strict
+/// (`>`): a baseline exactly on a jump position has not yet jumped — the same
+/// convention as the Python `phi_at` that measured it (round 39 `verify.py`).
+/// The result is rounded to 2 decimals, as there: the phase takes only the values
+/// 0.02, 0.05, 0.07, 0.10, 0.13, ...
+pub(crate) fn grid_phase(v: f32) -> f64 {
+    const ORIGIN: f64 = 83.5;
+    const PERIOD: f64 = 167.5;
+    const SIZES: [f64; 3] = [0.03, 0.02, 0.03];
+    let v64 = f64::from(v);
+    let mut jump = 0.0;
+    let mut m = 1usize;
+    while (v64 - ORIGIN) - jump > m as f64 * PERIOD {
+        jump += SIZES[(m - 1) % 3];
+        m += 1;
+    }
+    ((0.02 + jump) * 100.0).round() / 100.0
+}
+
 /// The render-time baseline shift that puts a chunk's first baseline on Word's grid: the
 /// floor grid point below it, one step lower when it drops. `v` is the chunk's first
 /// baseline in absolute (page) coordinates; `pitch`, `asc` and `desc` are that line's
@@ -313,6 +339,10 @@ pub(crate) fn first_baseline_drops(pitch: f32, asc: f32, desc: f32, vmod: f32) -
 /// (all its lines share the first baseline's grid offset), so the pitch chain stays
 /// intact across pages — which is why the snap must be per-placement, not a change to the
 /// shared `ParaLayout` (that would move lines already placed on the previous page).
+///
+/// Round 40 (a): the grid phase is `grid_phase(v)` — the phase at the chunk's absolute
+/// height — not the constant 0.02. The floor, and the `vmod` the DROP rule reads, are
+/// both computed at that phase.
 ///
 /// Round 32 tried an UPPER branch (leave the baseline at its natural position when
 /// `vmod > 0.10` and the paragraph's advance is nearly a multiple of the grid): it was
@@ -330,7 +360,7 @@ pub(crate) fn first_baseline_drops(pitch: f32, asc: f32, desc: f32, vmod: f32) -
 /// −0.12 (round 29 build B).
 pub(crate) fn chunk_baseline_shift(v: f32, pitch: f32, asc: f32, desc: f32, allow_drop: bool) -> f32 {
     let grid = f64::from(LINE_GRID);
-    let phase = f64::from(GRID_PHASE);
+    let phase = grid_phase(v);
     let v64 = f64::from(v);
     let k = ((v64 - phase) / grid + 1e-9).floor();
     let floor = k * grid + phase;
