@@ -14681,6 +14681,52 @@ fn latin_text_in_a_right_to_left_run_uses_the_latin_font_for_its_line_height() {
     assert!((height(1) - height(0)).abs() < 0.5, "p-value row {} vs Arabic row {}", height(1), height(0));
 }
 
+/// A manual line break does not inflate its line with its own run's taller face: Word
+/// sizes a line by its text runs, and a break is no text. A 10 pt line broken by a break
+/// in a 14 pt run keeps the 10 pt first baseline; without the fix the break's 14 pt
+/// ascent pushed the first baseline down (Round 48: probe34 §C — a 10 pt Calibri first
+/// baseline 0.74 pt low because the mark-formatted break carried an 11 pt Times ascent
+/// of 10.27 pt, while the 10 pt text's own ascent is 9.52 pt).
+#[test]
+fn a_manual_line_break_does_not_inflate_its_line_with_a_taller_break_run() {
+    crate::test_fonts();
+    use wordcraft_doc::props::CharProps;
+    let small = CharProps { size: Some(10.0), font: Some(WRAP_TEST_FONT.into()), ..Default::default() };
+    let tall = CharProps { size: Some(14.0), font: Some(WRAP_TEST_FONT.into()), ..Default::default() };
+    let sentence = "The quick brown fox jumps over the lazy dog. ".repeat(4);
+    let first_baseline = |with_break: bool| {
+        let mut p = wordcraft_doc::Paragraph::new();
+        if with_break {
+            p.text = format!("Test\n{sentence}");
+            p.runs = vec![
+                wordcraft_doc::Run { len: 4, props: small.clone() },
+                wordcraft_doc::Run { len: 1, props: tall.clone() },
+                wordcraft_doc::Run { len: sentence.len(), props: small.clone() },
+            ];
+        } else {
+            p.text = format!("Test {sentence}");
+            p.runs = vec![wordcraft_doc::Run { len: p.text.len(), props: small.clone() }];
+        }
+        p.mark = small.clone();
+        let mut d = Document::new();
+        Arc::make_mut(&mut d.styles).default_chr.font = Some(WRAP_TEST_FONT.into());
+        Arc::make_mut(&mut d.styles).default_chr.size = Some(12.0);
+        d.body = vec![wordcraft_doc::para_block(p)];
+        let l = lay(&d);
+        let mut out = None;
+        for it in &l.pages[0].items {
+            if let Placed::Lines { para, l0, .. } = it {
+                out = Some((para.lines[*l0].baseline, para.lines[*l0].height));
+            }
+        }
+        out.expect("paragraph laid out")
+    };
+    let (broken_base, broken_h) = first_baseline(true);
+    let (plain_base, plain_h) = first_baseline(false);
+    assert!((broken_base - plain_base).abs() < 0.01, "first baseline with a break at {broken_base}, without at {plain_base}");
+    assert!((broken_h - plain_h).abs() < 0.01, "first line height with a break {broken_h}, without {plain_h}");
+}
+
 /// Latin text in a right-to-left run draws in the run's Latin font, not the complex-script
 /// font: Word picks a character's font by its script, not by the run's direction. The
 /// correlation table's digit runs carry no w:cs, so their cs font is the Normal style's Arial

@@ -496,8 +496,15 @@ impl<'e> Breaker<'e> {
             // measured in Word for Windows with 9 pt text and 11–20 pt tabs, spaces and
             // ideographic spaces.
             // Floating and hidden drawings have no inline extent; their anchor font takes no height.
+            // A manual line break is no text either: the run holding it may carry the
+            // paragraph mark's formatting (a run with no rPr inherits it), and that taller
+            // face must not inflate the line — Word sizes a line by its text runs, so a
+            // 10 pt Calibri line broken by a mark-formatted break keeps its 10 pt line
+            // (Round 48: the break's 11 pt Times mark pushed the first baseline 0.74 pt
+            // low). A line of only a break takes the mark's height through the fallback
+            // below, as an empty paragraph does.
             let anchor = matches!(c.kind, ClKind::Object(_)) && c.adv == 0.0 && c.obj_h == 0.0;
-            if matches!(c.kind, ClKind::Marker) || anchor || c0 + k < dropped {
+            if matches!(c.kind, ClKind::Marker | ClKind::LineBreak | ClKind::PageBreak | ClKind::ColumnBreak) || anchor || c0 + k < dropped {
                 continue;
             }
             if matches!(c.kind, ClKind::Space | ClKind::Tab) {

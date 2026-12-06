@@ -5,6 +5,30 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 48: LTR anchors, probe34 readout rules, 26.602 drift, break-inflation fix — ONE FIX SHIPPED (r62)
+
+Report: `fixes-round48.md`. **Engine r61 → r62: one fix shipped — a manual
+line break (`<w:br/>`) no longer inflates its line with the paragraph mark's
+taller formatting (probe34 §C: the 10 pt first-baseline error was exactly the
+break run's Times 11 pt ascent 10.270 vs Calibri 10 pt 9.521, +0.749 pt).
+§29 test added, verified to fail without the fix. Re-measured Phase-11 style
+at 150 + 300 dpi: mean SSIM 0.9821 → 0.9822 @150, 0.9829 → 0.9829 @300;
+min 0.9626 → 0.9632 (p91); 100 pp; 0 pages regressed at either DPI;
+4 pages improved >0.002 (p86–89, +0.0023 @150). Ship rule PASS.**
+Banked, NOT shipped: (a) LTR per-type offset rule — (bold, sa) cells predict
+POM first baselines at 79–82% Tm-exactness held out (split-half; r61: 1.3%),
+but it is a fit, not a mechanism; (b) corrected DROP band — single edge
+T = 0.066 on phased vmod, separates all §A DROP/FLOOR rows; (c) high-vmod
+ceiling (both/either) — SM 166→243/275, doc2 208→270/337 step-correct, but
+5/29 regressions vs r61, so not clean; (d) cell ROLE discriminator —
+header vs item separates probe34-B with 0/30 errors (engine: 12/30), but
+row-index vs vAlign is confounded and SM tables sit on the confound;
+(e) number-cell pitch — Word 18.00 pt exactly vs WC 15.48, component still
+open. 26.602 last-line drift: NOT a general Word behaviour — probe34-A
+(16 pages) shows no last-line elevation in any tested class. Root causes
+per worst page (p91/p87/p88 item-cell first lines; p12 solved-phase floor;
+p78 blk191 R1 FP; p95 blk272 lost DROP) in the report §4.
+
 ## 2026-12-06 — Round 47: 26.6 pitch family ("G5 AND NOT bold" + 26.602 rule), POM third document, +2 vs +1 headings — measurement-only, NO engine change
 
 Report: `fixes-round47.md`. **No engine code changed: no candidate rule
