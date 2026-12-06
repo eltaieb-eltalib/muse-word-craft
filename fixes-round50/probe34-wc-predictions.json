@@ -1,0 +1,136 @@
+{
+ "probe34c": {
+  "p1 bold after=0": [
+   111.74,
+   138.38,
+   164.9,
+   191.54,
+   218.18,
+   244.7,
+   271.34
+  ],
+  "p2 bold after=2": [
+   111.86,
+   138.5,
+   165.02,
+   191.66,
+   218.3,
+   244.82,
+   271.46
+  ],
+  "p3 bold after=4": [
+   111.98,
+   138.62,
+   165.14,
+   191.78,
+   218.42,
+   244.94,
+   271.58
+  ],
+  "p4 bold after=6": [
+   112.1,
+   138.74,
+   165.26,
+   191.9,
+   218.54,
+   245.06,
+   271.7
+  ],
+  "p5 reg after=0": [
+   111.74,
+   138.26,
+   164.78,
+   191.3,
+   217.82,
+   244.34,
+   270.86
+  ],
+  "p6 reg after=2": [
+   111.86,
+   138.38,
+   164.9,
+   191.42,
+   217.94,
+   244.46,
+   270.98
+  ],
+  "p7 reg after=4": [
+   111.98,
+   138.5,
+   165.02,
+   191.54,
+   218.06,
+   244.58,
+   271.1
+  ],
+  "p8 reg after=6": [
+   112.1,
+   138.62,
+   165.14,
+   191.66,
+   218.18,
+   244.7,
+   271.22
+  ],
+  "anchor temhid": 84.86,
+  "wc_pitch_bold_mean": 26.58,
+  "wc_pitch_reg": 26.52,
+  "wc_prediction": "NO drift: grid-quantized flat pitch; Word run decides drift (+0.069/line?) vs flat"
+ },
+ "probe34n": {
+  "P1 center number pitches (line2-line1)": [
+   15.48,
+   15.48,
+   15.48,
+   15.48,
+   15.48,
+   15.48
+  ],
+  "P2 top number pitches": [
+   15.48,
+   15.48,
+   15.48,
+   15.48,
+   15.1,
+   15.48
+  ],
+  "rows (before,after) pt": [
+   [
+    0,
+    0
+   ],
+   [
+    1.0,
+    1.35
+   ],
+   [
+    1.0,
+    0
+   ],
+   [
+    0,
+    1.35
+   ],
+   [
+    2.0,
+    2.7
+   ],
+   [
+    0.5,
+    0.5
+   ]
+  ],
+  "wc_prediction": "pitch CONSTANT 15.48 on every row, both vAligns (WC ignores before/after for pitch); Word 18.00 const -> cand A, Word tracking before+after -> cand B",
+  "note": "P2 row5 pitch 15.10 is a Tm-cluster merge artefact (label baseline within 0.5pt of number line1); re-derive from raw Tm in the Word readout"
+ },
+ "probe34d": {
+  "first baselines": {
+   "d1 circle-only": 100.51,
+   "d2 indent+sa-only": 100.51,
+   "d3 plain control": 100.51,
+   "d4 full option geom": 100.51
+  },
+  "pitch": 18.51,
+  "wc_prediction": "identical first baseline for all 4 variants (no per-type offset); Word dy0 decides: d3 ~+0.30 regular, d4 ~+0.05 option-cluster; d1 low -> glyph, d2 low -> indent/spacing"
+ }
+}

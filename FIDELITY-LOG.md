@@ -5,6 +5,38 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 50: cell-feature dump, Tm re-classification, the δ(y) drift, LTR '2.x.1' + option attribution, probe34c/n/d readouts — NO ENGINE CHANGE (measurement-only)
+
+Report: `fixes-round50.md`. **Engine stays r62: measurement-only round.**
+CORRECTION: Round 49's "vAlign cell rule fits all 66 probe cells with
+0 errors" is WITHDRAWN — it was measured with a bbox (ink-top) matcher,
+and raw-Tm re-classification disagrees with it on 222/359 cells (61.8%).
+Under raw Tm, thesis cells NEVER drop and NEVER ceil (0/304); Word is
+either exactly WC's grid line (151 cells) or 0.03–0.08 pt below it (153).
+The residual is a row-uniform sub-grid drift δ(y) growing with absolute y
+(0.00 below y≈230, +0.03 at y≈247–426, +0.05 at y≈502–573, +0.08 at
+y≈596–693), superposed on real grid steps; body lines do NOT drift
+(pp86–91 body resid +0.0000), so it is a table/cell phenomenon. WC's Tm
+lines are all on phase 0.02 mod 0.12; Word's occupy {0.02, 0.05, 0.07,
+0.10} — Word's cell baselines are not confined to WC's grid. Probe
+center cells DO ceil (13, +0.12/+0.15, U-shaped in vmod: <0.032 or
+>0.082) and probe top cells almost never drop (2: the known C5 miss +
+the 0.044-boundary cell). No separator ships: there is no grid decision
+left to separate on the thesis. Live candidates for the probe-only CEIL:
+table structure (thesis tables are fixed-layout + cantSplit + tblHeader +
+keepNext; probes are none of those) — a 2×2 probe is proposed, not built.
+LTR: '2.x.1' still unresolved (sa=160 refuted as mechanism — the 24
+non-bold sa=8.0 followers sit in the regular cluster, median +0.322);
+option attribution DOUBLY REFUTED by font cmap (TNR contains U+25CB, so
+○ needs no fallback; Arial lacks U+2610, yet ☐ rows cluster identically
+at 1852). Both anomalies are ±1 grid step from the gap/2 prediction.
+Readouts committed for probe34c (drift vs flat), probe34n (pitch 18.00
+constant vs tracking before+after; majority ≥7/12), probe34d (glyph vs
+indent/spacing); smoke-tested on WC renders. SSIM unchanged by
+construction (dump render byte-identical to r62): 0.9822 @150, 0.9829
+@300, 100 pp, 0 regressions. Next: δ(y) mechanism; CEIL 2×2 probe;
+probe34c/n/d Word runs (separate coordinator).
+
 ## 2026-12-06 — Round 49: (both/either) FPs, LTR lineGap/2, probe33b readout, probe34c/n/d — NO ENGINE CHANGE (vAlign cell rule implemented, measured, REVERTED)
 
 Report: `fixes-round49.md`. **Engine stays r62: measurement-only round.**
