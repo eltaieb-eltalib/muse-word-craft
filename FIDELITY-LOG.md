@@ -5,6 +5,29 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 40: solved phase + R1 + DROP φ-gate implemented, measured exactly as predicted on first baselines (237/275), then REVERTED — 4 pages regress in SSIM >0.002
+
+Report: `fixes-round40.md`. **Package implemented (d6d2cf4/cbb2a4f/95bfa2c/
+a71e652), measured, then reverted in full (98f0a6e); r61 numbers stand (mean
+SSIM 0.9821, median 0.9804, min 0.9626 p91, 100 pp).** Tm-exact on the r63
+render: **114 → 237/275 exact, 134 improved, 18 regressed — exactly the
+round-39 prediction, engine shift == pipeline prediction 275/275.** SSIM
+mean 0.9821 → 0.9825, 8 pages up >0.002 — but **4 pages regressed >0.002**
+(p12 −0.0065, p92 −0.0060, p95 −0.0033, p78 −0.0023), which the ship rule
+forbids. Cause: the phase model itself (Group-B false DROPs, non-bold
+ceiling misses) + R1 FPs; no shippable subset separates (R1/gate were fit at
+the solved phase). **Key diagnosis: R1's bold must read the docx first
+run's w:b-else-w:bCs, not the first cluster's script-resolved bold** — the
+cluster reading missed 26 ceilings (w:b-only Arabic headings and w:bCs-only
+digit-led headings both read non-bold); fixing it took the render from
+217/118/23 to exactly 237/134/18. Revert verified: reverted engine
+re-renders 100 pp, Tm 114/114/0, SSIM 0.9821 with the r61 worst-5 list.
+Probes probe40a (20.970 bullets, 53/53 WC predictions: 29 floor / 24 drop)
+and probe40b (ceiling sweep + +2 pattern, 34/34: 12 floor / 22 ceiling;
+both sweeps straddle the 0.0325 edge exactly) are built and WC-rendered,
+awaiting the guest Word run. Host replacement mid-round wiped the fonts
+(109 pp fallback render discarded; reinstalled, re-rendered 100 pp).
+
 ## 2026-12-06 — Round 39: phase model SOLVED (269/269 chunk phases, jump positions pinned to fixed absolute heights); Group-B 20.970 discriminator still absent; R1 FPs / +2s inseparable — measurement-only, no engine fix
 
 Report: `fixes-round39.md`. **No engine fix shipped; r61 numbers stand (mean
