@@ -5,6 +5,42 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 39: phase model SOLVED (269/269 chunk phases, jump positions pinned to fixed absolute heights); Group-B 20.970 discriminator still absent; R1 FPs / +2s inseparable — measurement-only, no engine fix
+
+Report: `fixes-round39.md`. **No engine fix shipped; r61 numbers stand (mean
+SSIM 0.9821, median 0.9804, min 0.9626 p91, 100 pp, 0 improved / 0 regressed).**
+Host-side only (probe34 Word run still blocked; VM stayed down). The phase
+model — open since round 36 — is **solved**: jumps fire at **fixed absolute
+heights** (origin 83.5, T = 167.5, sizes +0.03/+0.02/+0.03 at
+y = 251.00/418.53/586.05), not from the page's first baseline — 269/269 chunk
+first-line phases and 1041/1041 body baselines correct, jump positions inside
+tight intervals J1 ∈ (250.70, 251.21], J2 ∈ (418.49, 419.23],
+J3 ∈ (585.91, 586.30]. This fixes all 4 BAD pages (p24's 6 phases exact;
+p82's transitions [5, 7, 13] exact, the late 2nd transition fixed; p83/84/85
+all chunk phases correct) and predicts the p86–89 staircase jumps. The
+±0.02 table-page "wobbles" are a **tm_extract 0.5 pt clustering artifact**
+(two raw baselines 0.12 apart averaged into a phantom baseline) — proven
+from raw Tm — and the same artifact explains p91's late-line anomalies;
+0/275 decision chunks have ambiguous first lines. **Pipeline with the
+solved phase (phase + R1 + DROP φ-gate): 114 → 237/275 exact, 134 improved,
+18 regressed** (round-38 benchmark: 227/18) — +10 exact, same regressions;
+p82/83/84/86/87/88/89/91/93 go fully exact on body chunks. The phase model
+is ready to ship the moment the discriminators resolve — it does NOT ship
+this round (phase alone regresses 47). **Group-B 20.970: no clean
+separator** — the 27 firers (16 true / 11 false) have literally identical
+metrics (asc_mod 0.017, desc_mod 0.098), all first chunks, all justified;
+best triple errs 1 and has no mechanism; only `table_above_page` is a
+one-sided clean rule (9/16 true, 0 false). **Carry hypothesis tested and
+refuted** (68/193 vs 113/193; on 83 disagreements carry is right 1×,
+independent right 46×). **R1 under the solved phase: TP 51, FP 9, FN 13**;
+the 5 dec=0 FPs are indistinguishable from the 51 TPs on every measured
+feature. **The 6 +2 headings remain unexplained** (4/6 improve one step
+under the pipeline, none exact) — new characterisation: a +2 is consistent
+with Word's ideal baseline being +0.24 pt above WC's, but no feature
+identifies which chunks get it. Next: probe34 guest run (still blocked) +
+a body-20.970 probe + a ceiling probe, then ship phase + discriminators
+together.
+
 ## 2026-12-06 — Round 38: floor-vs-ceiling separator — best partial rule R1 (49/64) + phase-model boundary errors identified; Group-B DROP discriminator refuted; dec=+2 fixes rejected — measurement-only, no engine fix
 
 Report: `fixes-round38.md`. **No engine fix shipped; r61 numbers stand (mean
