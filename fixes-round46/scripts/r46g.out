@@ -1,0 +1,39 @@
+Word lines: 1758; with text: 1452; without text: 306
+WC lines: 1043; with text: 965; without text: 78
+phase 1 (long lines): 826 anchors (1 far)
+phase 2 (short lines, between anchors): +111
+aligned: 937/1043 = 0.8984; unmatched WC lines: 106
+Word lines consumed (max anchor idx): 1756/1758
+unmatched WC lines by pitch: {21.158: 2, 18.513: 5, 73.154: 2, 21.032: 7, 20.97: 9, 30.502: 32, 26.602: 1, 33.252: 3, 29.927: 2, 39.785: 25, 20.142: 17, 39.902: 1}
+WC page -> Word pages (top 2) for pp 1..20:
+  wc p1: [(1, 9)]
+  wc p3: [(3, 1)]
+  wc p4: [(4, 6)]
+  wc p5: [(5, 10)]
+  wc p6: [(6, 15)]
+  wc p8: [(8, 1)]
+  wc p9: [(11, 1)]
+  wc p10: [(14, 1)]
+  wc p12: [(16, 19), (15, 2)]
+  wc p13: [(17, 15)]
+  wc p14: [(18, 15)]
+  wc p15: [(19, 17)]
+  wc p16: [(20, 16)]
+  wc p17: [(21, 14)]
+  wc p18: [(22, 14)]
+  wc p19: [(23, 14)]
+  wc p20: [(24, 15)]
+dy-cleaning: removed 45 false matches (|dy|>1.0); kept 892 dys, median=-0.030 min=-0.32 max=+0.24
+synthetic TM rows (pieces): 343 from 431 chunks; chunks dropped (no matched line): 94; pieces: 343
+dropped chunks (first 20): [(1, 6, 0), (1, 12, 0), (1, 13, 0), (1, 14, 0), (2, 15, 0), (2, 16, 0), (2, 17, 0), (3, 18, 0), (11, 48, 0), (11, 49, 0), (11, 50, 0), (11, 51, 0), (11, 52, 0), (11, 53, 0), (11, 54, 0), (11, 55, 0), (11, 56, 0), (11, 57, 0), (12, 58, 0), (12, 59, 0)]
+pieces per chunk: Counter({1: 331, 2: 12})
+rows by pitch: Counter({39.785: 157, 39.902: 87, 26.602: 33, 26.523: 22, 30.592: 15, 30.502: 12, 53.047: 10, 45.888: 2, 33.154: 2, 42.064: 1, 45.753: 1, 68.832: 1})
+  collision p17 blk65: kept 5 lines, dropped 1 lines from 1 piece(s)
+  collision p35 blk182: kept 1 lines, dropped 1 lines from 1 piece(s)
+  collision p39 blk187: kept 12 lines, dropped 3 lines from 1 piece(s)
+  collision p57 blk224: kept 13 lines, dropped 2 lines from 1 piece(s)
+  collision p62 blk236: kept 4 lines, dropped 1 lines from 1 piece(s)
+  collision p63 blk240: kept 3 lines, dropped 1 lines from 1 piece(s)
+(page, block) collisions resolved: dropped 9 lines; final rows: 337
+(page, block) collisions remaining: 0
+wrote tm_table2.json

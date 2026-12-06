@@ -1,0 +1,83 @@
+doc2: chunks=337 lines=883 (first=337, non-first=546)
+  dec distribution (chunks): Counter({0: 156, -1: 87, 1: 84, 2: 10})
+  n distribution (lines): Counter({0: 497, -1: 242, 1: 129, 2: 10, -2: 5})
+  pitch values (chunks): Counter({39.785: 152, 39.902: 87, 26.602: 33, 26.523: 22, 30.592: 15, 30.502: 11, 53.047: 10, 45.888: 2, 33.154: 2, 42.064: 1, 45.753: 1, 68.832: 1})
+
+=== (a) phase model (83.5, 167.5): chunk-first-line phase accuracy ===
+  chunk first lines: 336/337 = 0.9970 (SM: 269/269)
+    MISS p19 blk102 v=586.033 pred_phi=0.07 word_phi=0.1 dec=+1
+  misses by dec: Counter({1: 1})
+  matched-body Word baselines: 846/846 = 1.0000
+  body phase misses: 0 (first 10: [])
+
+=== (c) v3.1 per-line exactness on doc2 ===
+  r61 per-chunk (predict dec for every line): 653/883 = 0.7395 (SM: 630/1089 = 0.579)
+  v3.1 non-first: 515/546 = 0.9432 (SM: 806/813 = 0.9914)
+  r61 first lines (dec == n): 337/337 = 1.0000 (SM r41b: 255/275 = 0.927; SM r61 first-line: see report)
+  v3.1 projected total (r61 first lines + v3.1 non-first): 852/883
+  v3.1 errors (31):
+    p19 blk96 k1 true n=+0 v3.1=+1 r61dec=+0 pitch=26.523 vp=0.1470 vmod=0.0970 phi=0.05 bold=True la=4 tab=False bands=False
+    p19 blk97 k1 true n=+0 v3.1=+1 r61dec=+1 pitch=26.523 vp=0.1139 vmod=0.0639 phi=0.05 bold=True la=6 tab=False bands=False
+    p19 blk98 k1 true n=-1 v3.1=+0 r61dec=+0 pitch=26.523 vp=0.0808 vmod=0.0308 phi=0.05 bold=True la=8 tab=False bands=False
+    p20 blk107 k1 true n=+1 v3.1=+0 r61dec=+0 pitch=26.602 vp=0.1099 vmod=0.0899 phi=0.02 bold=True la=2 tab=False bands=False
+    p20 blk107 k3 true n=-2 v3.1=+0 r61dec=+0 pitch=26.602 vp=0.0331 vmod=0.0131 phi=0.02 bold=True la=2 tab=False bands=False
+    p20 blk109 k1 true n=-1 v3.1=+0 r61dec=+1 pitch=26.602 vp=0.0868 vmod=0.0368 phi=0.05 bold=True la=8 tab=False bands=False
+    p20 blk110 k1 true n=+1 v3.1=+0 r61dec=+0 pitch=26.602 vp=0.1318 vmod=0.0618 phi=0.07 bold=True la=10 tab=False bands=False
+    p20 blk110 k3 true n=-1 v3.1=+0 r61dec=+0 pitch=26.602 vp=0.1749 vmod=0.1049 phi=0.07 bold=True la=10 tab=False bands=False
+    p21 blk115 k2 true n=-1 v3.1=+0 r61dec=+0 pitch=26.602 vp=0.1099 vmod=0.0899 phi=0.02 bold=True la=1 tab=False bands=False
+    p21 blk116 k1 true n=-1 v3.1=+0 r61dec=+1 pitch=26.602 vp=0.0768 vmod=0.0568 phi=0.02 bold=True la=4 tab=False bands=False
+    p21 blk117 k1 true n=+1 v3.1=+0 r61dec=+1 pitch=26.602 vp=0.1218 vmod=0.0718 phi=0.05 bold=True la=6 tab=False bands=False
+    p21 blk117 k2 true n=-1 v3.1=+0 r61dec=+1 pitch=26.602 vp=0.0834 vmod=0.0334 phi=0.05 bold=True la=6 tab=False bands=False
+    p22 blk124 k2 true n=-1 v3.1=+0 r61dec=+0 pitch=26.602 vp=0.1099 vmod=0.0899 phi=0.02 bold=True la=1 tab=False bands=False
+    p22 blk125 k1 true n=-1 v3.1=+0 r61dec=+1 pitch=26.602 vp=0.0768 vmod=0.0568 phi=0.02 bold=True la=4 tab=False bands=False
+    p22 blk127 k1 true n=+1 v3.1=+0 r61dec=+0 pitch=26.602 vp=0.1668 vmod=0.1168 phi=0.05 bold=True la=8 tab=False bands=False
+    p22 blk127 k3 true n=-2 v3.1=+0 r61dec=+0 pitch=26.602 vp=0.0899 vmod=0.0199 phi=0.07 bold=True la=8 tab=False bands=False
+    p23 blk134 k2 true n=-2 v3.1=+0 r61dec=+1 pitch=26.602 vp=0.0519 vmod=0.0319 phi=0.02 bold=True la=2 tab=False bands=False
+    p23 blk136 k1 true n=-1 v3.1=+0 r61dec=+1 pitch=26.602 vp=0.0638 vmod=0.0138 phi=0.05 bold=True la=7 tab=False bands=False
+    p23 blk137 k1 true n=+1 v3.1=+0 r61dec=+1 pitch=26.602 vp=0.1088 vmod=0.0588 phi=0.05 bold=True la=9 tab=False bands=False
+    p23 blk137 k3 true n=-1 v3.1=+0 r61dec=+1 pitch=26.602 vp=0.1519 vmod=0.0819 phi=0.07 bold=True la=9 tab=False bands=False
+    p24 blk144 k3 true n=-2 v3.1=+0 r61dec=+0 pitch=26.602 vp=0.0754 vmod=0.0254 phi=0.05 bold=True la=3 tab=False bands=False
+    p24 blk145 k1 true n=-1 v3.1=+0 r61dec=+1 pitch=26.602 vp=0.0841 vmod=0.0341 phi=0.05 bold=True la=7 tab=False bands=False
+    p24 blk147 k1 true n=+1 v3.1=+0 r61dec=+0 pitch=26.602 vp=0.1742 vmod=0.1042 phi=0.07 bold=True la=11 tab=False bands=False
+    p24 blk147 k3 true n=-2 v3.1=+0 r61dec=+0 pitch=26.602 vp=0.0973 vmod=0.0273 phi=0.07 bold=True la=11 tab=False bands=False
+    p53 blk217 k11 true n=+1 v3.1=+0 r61dec=+0 pitch=39.785 vp=0.1859 vmod=0.1159 phi=0.07 bold=False la=1 tab=False bands=True
+    p62 blk237 k1 true n=+1 v3.1=+0 r61dec=+0 pitch=39.785 vp=0.2179 vmod=0.1179 phi=0.10 bold=False la=14 tab=False bands=True
+    p81 blk310 k3 true n=+1 v3.1=+0 r61dec=+0 pitch=39.785 vp=0.2182 vmod=0.1182 phi=0.10 bold=False la=10 tab=False bands=True
+    p83 blk314 k1 true n=+1 v3.1=+0 r61dec=+0 pitch=39.902 vp=0.0973 vmod=0.0773 phi=0.02 bold=True la=0 tab=False bands=False
+    p89 blk320 k1 true n=+1 v3.1=+0 r61dec=+0 pitch=39.902 vp=0.0973 vmod=0.0773 phi=0.02 bold=True la=0 tab=False bands=False
+    p96 blk340 k1 true n=+1 v3.1=+0 r61dec=+0 pitch=39.902 vp=0.0973 vmod=0.0773 phi=0.02 bold=True la=0 tab=False bands=False
+    p105 blk410 k1 true n=+1 v3.1=+0 r61dec=+0 pitch=39.785 vp=0.2160 vmod=0.1160 phi=0.10 bold=False la=13 tab=False bands=True
+  v3.1 fixed vs r61 (non-first): 202; regressed vs r61: 3
+  error pages: Counter({20: 5, 21: 4, 22: 4, 23: 4, 24: 4, 19: 3, 53: 1, 62: 1, 81: 1, 83: 1, 89: 1, 96: 1, 105: 1})
+
+=== (b) la gate vs is_cont gate on doc2 ===
+  cell 39.785 dec=-1: n=363
+    la-rule: TP=201 FN=0 FP=0
+    is_cont-rule: TP=201 FN=0 FP=0
+    lines where the two gates DISAGREE: 0
+  cell 39.785 dec=0 odd-k: n=104
+    la-rule: TP=19 FN=0 FP=0
+    is_cont-rule: TP=18 FN=1 FP=0
+    lines where the two gates DISAGREE: 1
+      blk217 p53 k=3 n=-1 vp=0.0247 dvp=-0.0445 la=1 is_cont=1 la-rule=True is_cont-rule=False
+  fresh-top chunks (la=0, is_cont=0): 40; (dec, pitch): Counter({(0, 39.902): 17, (-1, 39.785): 12, (-1, 39.902): 5, (0, 26.602): 4, (1, 30.592): 2})
+  continuation-at-top chunks (la=0, is_cont=1): 30; (dec, pitch): Counter({(-1, 39.785): 23, (0, 39.785): 6, (0, 26.523): 1})
+  is_cont distribution (chunks): Counter({False: 298, True: 39}); keepNext True: 51; keepLines True: 0; widowControl True: 0
+
+=== (d) ceil2 gate (vmod>0.115) on doc2 ===
+  non-first +2 lines: 0
+  ceil2-gate firings (v3.1==+1 & vmod>0.115): 6; TP=0 FP=6
+  missed ceilings on doc2 (true +1, v3.1 != +1): 13
+    p20 blk107 k1 v31=0 pitch=26.602 vp=0.1099 bold=True dec=+0 la=2
+    p20 blk110 k1 v31=0 pitch=26.602 vp=0.1318 bold=True dec=+0 la=10
+    p21 blk117 k1 v31=0 pitch=26.602 vp=0.1218 bold=True dec=+1 la=6
+    p22 blk127 k1 v31=0 pitch=26.602 vp=0.1668 bold=True dec=+0 la=8
+    p23 blk137 k1 v31=0 pitch=26.602 vp=0.1088 bold=True dec=+1 la=9
+    p24 blk147 k1 v31=0 pitch=26.602 vp=0.1742 bold=True dec=+0 la=11
+    p53 blk217 k11 v31=0 pitch=39.785 vp=0.1859 bold=False dec=+0 la=1
+    p62 blk237 k1 v31=0 pitch=39.785 vp=0.2179 bold=False dec=+0 la=14
+    p81 blk310 k3 v31=0 pitch=39.785 vp=0.2182 bold=False dec=+0 la=10
+    p83 blk314 k1 v31=0 pitch=39.902 vp=0.0973 bold=True dec=+0 la=0
+    p89 blk320 k1 v31=0 pitch=39.902 vp=0.0973 bold=True dec=+0 la=0
+    p96 blk340 k1 v31=0 pitch=39.902 vp=0.0973 bold=True dec=+0 la=0
+    p105 blk410 k1 v31=0 pitch=39.785 vp=0.2160 bold=False dec=+0 la=13

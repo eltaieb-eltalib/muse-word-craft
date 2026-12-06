@@ -5,6 +5,55 @@ Microsoft Word 2013 for Arabic research documents. New entries go on top.
 All numbers below were measured, never invented; the reference is always
 real Word 2013 (never LibreOffice).
 
+## 2026-12-06 — Round 46: new features for the 4 missed ceilings (all negative) + first out-of-sample test on a second document — measurement-only, NO engine change
+
+Report: `fixes-round46.md`. **No engine code changed: no new-feature
+discriminator is clean, and the second-document results validate v3.1's
+existing choices rather than changing them, so per the round rule this
+was measurement-only; r61 numbers stand (mean SSIM 0.9821 at 150 dpi,
+0.9829 at 300 dpi, min 0.9626 p91, 100 pp, 0 pages regressed).**
+Step 1 (new features for the 4 missed ceilings, `fixes-round46/scripts/r46a/b/c.py`,
+`lines46.json`): later-line content, paragraph keep behaviour, following-line
+decision, vertical neighbourhood, "second ceiling in a ceilinging chunk" —
+**no 0-error discriminator with a mechanism**. Best: `w_nwords==1 & bold`
+TP=2 FN=2 FP=0 (catches blk5 k2, blk174 k1; misses blk192/279); best
+combined `to_end<=4 & (dec=+1 & bold | w_nwords==1 & bold)` TP=3 FN=1
+FP=4; the (e) gate `dec=+1 & bold & vp>0.15 & k==1` TP=2 FP=1 (blk74 k1
+p17, a perfect confusable with vp 0.2056). Keep behaviour is a dead end
+on the thesis (all 4 missed ceilings have keepNext=False, docx and engine
+agree — a Round-46 first draft misstated keepNext as all-False on the
+document; it is in fact True on 84/275 chunks). The 4 missed ceilings
+remain inseparable on layout + step + content + keep + next-line +
+neighbourhood features. Step 2 (second document: e-marketing thesis,
+docx md5 `50d2bb09…`, Word PDF 107 pp md5 `fad9e569…`,
+`fixes-round46/scripts/r46d/e/f/g*.py`): the solved phase model
+**(83.5, 167.5) is the BEST fit for the second document too —
+1332/1394 = 95.55% of body-area Word baselines; chunk first lines
+336/337 = 99.70%, matched body baselines 846/846 = 100%** — strong
+out-of-sample confirmation. **la gate beats is_cont gate 1–0 on the
+single disagreeing line** (blk217 p53 k3, a real drop the is_cont rule
+misses; la perfect on both 39.785 cells) — v3.1 already uses la, so
+nothing changes. **v3.1 per-line exactness on doc2: 515/546 = 94.32%**
+(SM 99.14%), projected total 852/883 = 96.5%; 31 errors = 24 in the
+26.6 pitch family (pp19–24, bold previous-study summaries; G5 fires
+on bold 26.523 and never on 26.602) + 4 missed 39.785 ceilings +
+3 missed 39.902 ceilings (bold & keepNext & la=0 & k==1, TP=3 FP=0 on
+doc2, 0 such lines on SM — doc2-only observation). **ceil2 gate
+(vmod>0.115 → +2) REFUTED out-of-sample: doc2 has 0 non-first +2
+lines and the gate fires 6 times with 0 TP — C3 must NOT ship.**
+Pagination diverges (WC 99 pp vs Word 107 pp — Word isolates each
+index heading on its own page before its table; WC flows them
+continuously), so a global content alignment replaced per-page Tm
+matching (937/1043 WC lines aligned, 89.8%, 337 synthetic TM rows).
+The temporary anchor dump (6-decimal, `shift_ran`-gated) was validated
+on SM (288/288 chunk keys identical, re-render byte-identical) and
+**reverted before commit — the tree is exactly r61 + report**. First-line
++2 headings reproduce on doc2 (10 chunks). Next round: the 26.6 family
+(test "G5 AND NOT bold"), keepNext ceilings on a third document, +2
+headings on both documents. Probe34/probe40 still blocked; 2026-12-04
+Command Center log-confirmation still outstanding, held per the
+no-report order.
+
 ## 2026-12-06 — Round 45: tm_match off-by-one FIXED, decision data rebuilt (1088 lines) — step-quantization model tested and REFUTED — measurement-only, NO engine change
 
 Report: `fixes-round45.md`. **No engine code changed: no step variant meets

@@ -1,0 +1,94 @@
+non-first lines: 813; positives (missed ceilings): 4
+v3.1 re-check on lines46: 806/813 exact
+
+=== (a) later-line content ===
+--- positives: feature values ---
+  p1 blk5 k2: w_nwords=1 w_first='المستهلكين'(arabic) w_last='المستهلكين'(arabic, ch='ن') w_digit=False w_latin=False nx_first='بحث'(arabic) nx_nwords=9 n_next=0
+  p71 blk174 k1: w_nwords=1 w_first='الشرائي'(arabic) w_last='الشرائي'(arabic, ch='ي') w_digit=False w_latin=False nx_first=None(None) nx_nwords=None n_next=None
+  p78 blk192 k1: w_nwords=15 w_first='مرتبطة'(arabic) w_last='صورة'(arabic, ch='ة') w_digit=False w_latin=False nx_first='واضحة'(arabic) nx_nwords=7 n_next=0
+  p95 blk279 k1: w_nwords=7 w_first='األكثر'(arabic) w_last='الشراء.'(other, ch='.') w_digit=False w_latin=False nx_first='•'(other) nx_nwords=22 n_next=0
+--- candidate gates (non-first lines) ---
+  w_nwords == 1                                           TP=2 FN=2 FP=3 TN=806
+  w_nwords <= 2                                           TP=2 FN=2 FP=9 TN=800
+  w_last_cls == other (punct)                             TP=1 FN=3 FP=120 TN=689
+  w_last_ch == "."                                        TP=1 FN=3 FP=111 TN=698
+  w_has_digit                                             TP=0 FN=4 FP=89 TN=720
+  w_has_latin                                             TP=0 FN=4 FP=10 TN=799
+  w_first_cls == digit                                    TP=0 FN=4 FP=0 TN=809
+  w_last_cls == digit                                     TP=0 FN=4 FP=1 TN=808
+  nx_first_cls == other (bullet etc)                      TP=1 FN=3 FP=13 TN=796
+  nx_starts_bullet (nx_first_word == bullet)              TP=1 FN=3 FP=5 TN=804
+  nx_has_digit                                            TP=0 FN=4 FP=84 TN=725
+  nx_nwords == 1                                          TP=0 FN=4 FP=1 TN=808
+  w_nwords==1 & bold                                      TP=2 FN=2 FP=0 TN=809
+  w_nwords==1 & dec=+1                                    TP=1 FN=3 FP=0 TN=809
+  w_first_cls: positives=Counter({'arabic': 4}) all-ceilings(n=+1)=Counter({'arabic': 33}) floors(n=0)=Counter({'arabic': 564, 'other': 6})
+  w_last_cls: positives=Counter({'arabic': 3, 'other': 1}) all-ceilings(n=+1)=Counter({'arabic': 28, 'other': 5}) floors(n=0)=Counter({'arabic': 489, 'other': 81})
+  nx_first_cls: positives=Counter({'arabic': 2, None: 1, 'other': 1}) all-ceilings(n=+1)=Counter({'arabic': 26, None: 6, 'other': 1}) floors(n=0)=Counter({'arabic': 486, None: 64, 'other': 11, 'digit': 9})
+  w_nwords: positives=[1, 1, 7, 15] ceilings range=1..20
+  nx_nwords: positives=[7, 9, 22] ceilings range=2..22
+
+=== (b) paragraph keep behaviour ===
+--- positives: keep values ---
+  p1 blk5 k2: keepNext=False keepLines=False widowControl=False last_line_of_para=True last_chunk=True prev_keepNext=False next_type=p next_pstyle=None next_jc=center keepNext_to_heading=False keepNext_to_table=False is_heading=False pstyle=None
+  p71 blk174 k1: keepNext=False keepLines=False widowControl=False last_line_of_para=True last_chunk=True prev_keepNext=False next_type=p next_pstyle=None next_jc=both keepNext_to_heading=False keepNext_to_table=False is_heading=False pstyle=None
+  p78 blk192 k1: keepNext=False keepLines=False widowControl=False last_line_of_para=False last_chunk=True prev_keepNext=False next_type=p next_pstyle=None next_jc=both keepNext_to_heading=False keepNext_to_table=False is_heading=False pstyle=None
+  p95 blk279 k1: keepNext=False keepLines=False widowControl=False last_line_of_para=True last_chunk=True prev_keepNext=True next_type=p next_pstyle=None next_jc=both keepNext_to_heading=False keepNext_to_table=False is_heading=False pstyle=None
+--- candidate gates ---
+  keepNext                                                TP=0 FN=4 FP=0 TN=809
+  keepLines                                               TP=0 FN=4 FP=0 TN=809
+  widowControl                                            TP=0 FN=4 FP=0 TN=809
+  is_last_line_of_para                                    TP=3 FN=1 FP=108 TN=701
+  keepNext & last_line_of_para                            TP=0 FN=4 FP=0 TN=809
+  keepNext_to_heading                                     TP=0 FN=4 FP=0 TN=809
+  keepNext_to_table                                       TP=0 FN=4 FP=0 TN=809
+  prev_keepNext                                           TP=1 FN=3 FP=641 TN=168
+  next is heading (pstyle)                                TP=0 FN=4 FP=14 TN=795
+  next_type == table/cell                                 TP=0 FN=4 FP=0 TN=809
+  keepNext overall: Counter({False: 813}); keepLines: Counter({False: 813}); widowControl: Counter({False: 813})
+  next_type values: Counter({'p': 813})
+  next_pstyle values (top): [(None, 799), ('Heading3', 8), ('Heading2', 6)]
+
+=== (c) following line decision ===
+  n_next x true n (non-first lines):
+    true n=-2: n_next=-2: 0, n_next=-1: 0, n_next=0: 1, n_next=1: 0, n_next=2: 0, n_next=None: 0
+    true n=-1: n_next=-2: 1, n_next=-1: 53, n_next=0: 140, n_next=1: 10, n_next=2: 0, n_next=None: 4
+    true n=+0: n_next=-2: 0, n_next=-1: 121, n_next=0: 344, n_next=1: 40, n_next=2: 1, n_next=None: 64
+    true n=+1: n_next=-2: 0, n_next=-1: 0, n_next=0: 11, n_next=1: 14, n_next=2: 2, n_next=None: 6
+    true n=+2: n_next=-2: 0, n_next=-1: 0, n_next=0: 0, n_next=1: 0, n_next=2: 0, n_next=None: 1
+  positives n_next: [(1, 5, 2, 0, 'next'), (71, 174, 1, None, None), (78, 192, 1, 0, 'same'), (95, 279, 1, 0, 'next')]
+  n_next == -1 (ceiling followed by drop)                 TP=0 FN=4 FP=174 TN=635
+  n_next == +1                                            TP=0 FN=4 FP=64 TN=745
+  n_next is None (last body line on page)                 TP=1 FN=3 FP=74 TN=735
+  n_next == 0                                             TP=3 FN=1 FP=493 TN=316
+
+=== (d) vertical neighbourhood (threshold scans) ===
+  lines_to_page_end: positives=[0, 2, 3, 4]
+    best single threshold: errors=5 (pos>=21) over 813 lines
+  lines_to_next_table: positives=[]
+    best single threshold: errors=1000000000 (None) over 813 lines
+  lines_to_next_heading: positives=[]
+    best single threshold: errors=1000000000 (None) over 813 lines
+  lines_to_next_transition: positives=[]
+    best single threshold: errors=1000000000 (None) over 813 lines
+
+=== (e) second ceiling in a ceilinging chunk ===
+  p1 blk5 k2: dec=+0 bold=True vp=0.1309 vmod=0.0609 pitch=59.854 la=5 k=2
+  p71 blk174 k1: dec=+1 bold=True vp=0.1992 vmod=0.0992 pitch=39.902 la=13 k=1
+  p78 blk192 k1: dec=+1 bold=True vp=0.1598 vmod=0.0898 pitch=30.592 la=12 k=1
+  p95 blk279 k1: dec=+0 bold=False vp=0.2087 vmod=0.1087 pitch=20.97 la=22 k=1
+  dec=+1                                                  TP=2 FN=2 FP=23 TN=786
+  dec=+1 & bold                                           TP=2 FN=2 FP=6 TN=803
+  dec=+1 & bold & vp>0.13                                 TP=2 FN=2 FP=2 TN=807
+  dec=+1 & bold & vp>0.15                                 TP=2 FN=2 FP=2 TN=807
+  dec=+1 & bold & vp>0.17                                 TP=1 FN=3 FP=1 TN=808
+  dec=+1 & bold & vp>0.19                                 TP=1 FN=3 FP=1 TN=808
+  dec=+1 & bold & vp>0.15 & k==1                          TP=2 FN=2 FP=1 TN=808
+  dec=+1 & vp>0.15                                        TP=2 FN=2 FP=8 TN=801
+  bold & vp>0.15 & k==1                                   TP=2 FN=2 FP=2 TN=807
+  FPs of dec=+1 & bold & vp>0.15 & k==1:
+    p17 blk74 k1 n=+0 vp=0.2056 vmod=0.1056 pitch=39.902 v31=0 w_first='يضمن' w_nwords=9
+
+=== combined: content + (e) ===
+  dec=+1 & bold & vp>0.15 & k==1 & w_nwords==1            TP=1 FN=3 FP=0 TN=809
+  w_nwords==1 & (dec=+1 | vp>0.19)                        TP=1 FN=3 FP=0 TN=809
