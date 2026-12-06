@@ -450,7 +450,8 @@ impl StyleSheet {
         if let Some(t) = table {
             defaults.overlay(&CharProps { style: None, ..t.clone() });
         }
-        let (_, mut cp) = self.para_style_props_over(para_style.unwrap_or("Normal"), ParaProps::default(), defaults);
+        let style = para_style.unwrap_or("Normal");
+        let (_, mut cp) = self.para_style_props_over(style, ParaProps::default(), defaults);
         if let Some(cs) = c.style.as_deref() {
             for s in self.chain(cs) {
                 if s.kind == StyleKind::Character || s.kind == StyleKind::Paragraph {
@@ -463,7 +464,36 @@ impl StyleSheet {
         let mut direct = c.clone();
         direct.style = None;
         cp.overlay(&direct);
+        // Word falls back to the run's own `w:sz` for complex-script text when no style in the
+        // chain sets `w:szCs` (round 62, measured on doc2: runs with `sz=32` and no `szCs` draw
+        // at 16 pt in Word, 11 pt here — the chain always supplied the document defaults'
+        // `szCs=22`, so `ResolvedChar::from`'s `.or(c.size)` never fired). The document
+        // defaults do not count as a style setting it: run `szCs` > paragraph-style `szCs` >
+        // run `sz` > docDefaults `szCs`.
+        if c.size_cs.is_none()
+            && let Some(s) = c.size
+            && !self.style_sets_size_cs(style, table, c.style.as_deref())
+        {
+            cp.size_cs = Some(s);
+        }
         ResolvedChar::from(&cp, c.font_cs_theme)
+    }
+
+    /// Whether the table style, the paragraph style chain or the character style chain sets a
+    /// complex-script size (`w:szCs`). The document defaults do not count: they always supply
+    /// one (a document with `w:szCs` in `w:docDefaults`), which is the lowest fallback, not a
+    /// style setting it.
+    fn style_sets_size_cs(&self, para_style: &str, table: Option<&CharProps>, char_style: Option<&str>) -> bool {
+        if table.is_some_and(|t| t.size_cs.is_some()) {
+            return true;
+        }
+        let style = if self.get(para_style).is_some() { para_style } else { "Normal" };
+        if self.chain(style).iter().any(|s| s.kind == StyleKind::Paragraph && s.chr.size_cs.is_some()) {
+            return true;
+        }
+        char_style.is_some_and(|cs| {
+            self.chain(cs).iter().any(|s| (s.kind == StyleKind::Character || s.kind == StyleKind::Paragraph) && s.chr.size_cs.is_some())
+        })
     }
 }
 
@@ -518,6 +548,24 @@ mod tests {
         assert_ne!(s.resolve_char(None, &CharProps::default()).font, "Wingdings");
         let direct = CharProps { sym_font: Some("Wingdings".into()), ..Default::default() };
         assert_eq!(s.resolve_char(None, &direct).font, "Wingdings");
+    }
+
+    /// Round 62: a run with `w:sz` but no `w:szCs` draws complex-script text at its own `sz`
+    /// when no style in the chain sets `w:szCs` (Word draws doc2's `sz=32` runs at 16 pt, not
+    /// at the document defaults' `szCs=22`); a paragraph style that does set `w:szCs` still
+    /// beats the run's `sz` (SM's Normal sets `szCs=22` over runs with `sz=32`, both 11 pt).
+    #[test]
+    fn complex_script_size_falls_back_to_the_runs_own_size() {
+        let mut s = StyleSheet::builtin();
+        s.default_chr.size_cs = Some(22.0);
+        let run = CharProps { size: Some(32.0), ..Default::default() };
+        assert_eq!(s.resolve_char(None, &run).size_cs, 32.0, "no style sets szCs: run sz wins over docDefaults szCs");
+        if let Some(n) = s.get_mut("Normal") {
+            n.chr.size_cs = Some(22.0);
+        }
+        assert_eq!(s.resolve_char(None, &run).size_cs, 22.0, "paragraph-style szCs beats run sz");
+        let with_cs = CharProps { size: Some(32.0), size_cs: Some(28.0), ..Default::default() };
+        assert_eq!(s.resolve_char(None, &with_cs).size_cs, 28.0, "run szCs beats both");
     }
 
     /// #5077: a paragraph naming a style the document doesn't define is formatted as Normal,
