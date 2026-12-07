@@ -14,6 +14,8 @@ pub(crate) struct Key {
     /// The pages a split paragraph's fields are on after its first (`FieldCtx::page_from`).
     pub(crate) page_from: u64,
     pub(crate) table: u64,
+    /// Whether the paragraph was laid out with nominal advances (Round 74).
+    pub(crate) nominal: bool,
     pub(crate) notes: u64,
     pub(crate) excl: u64,
     /// The space before the paragraph layout applied above it, which a Top-and-Bottom object in

@@ -401,6 +401,12 @@ pub struct ParaEnv<'a> {
     pub hide_deleted: crate::HideDeleted,
     /// The table style's formatting for text in this paragraph's cell (`None` outside tables).
     pub table: Option<&'a CellText>,
+    /// Measure complex-script text with nominal (cmap/hmtx) advances, not the shaped
+    /// (presentation-form) advances: Word does so for the text of a table holding a
+    /// justified paragraph (Round 74: doc2's front-matter index tables — its ink
+    /// equals the nominal sum, and its rows wrap on nominal widths). Set by the
+    /// table layout for its own tables; false everywhere else.
+    pub nominal_advances: bool,
     /// Check spelling (and grammar, as the options say) for squiggles; `None` = no squiggles.
     pub proofing: Option<crate::ProofOptions>,
     /// The byte range of the word being typed in this paragraph: it gets no spelling squiggle

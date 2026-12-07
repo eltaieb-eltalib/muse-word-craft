@@ -55,6 +55,10 @@ pub(crate) struct Ctx<'a> {
     /// The paragraph being laid out as going on from the line of the one before, whose mark is
     /// hidden: its list number is counted but not drawn (#3986).
     pub(crate) joined: Option<Joining>,
+    /// Whether complex-script text is measured with nominal (cmap/hmtx) advances rather
+    /// than the shaped advances (Round 74): set by the table layout for a table holding
+    /// a justified paragraph, while its cells are laid out; false elsewhere.
+    pub(crate) nominal_advances: bool,
     /// Empty paragraphs closing a continuous section right after another section's mark, in
     /// order: each takes its line while it fits, then stays at the page's bottom (#3907).
     pub(crate) stacked_marks: Vec<usize>,
@@ -257,6 +261,7 @@ impl Ctx<'_> {
             field_codes: false,
             hide_deleted: Default::default(),
             table: None,
+            nominal_advances: false,
             proofing: None,
             typing_word: None,
             numeral: self.opts.numeral,
@@ -497,6 +502,7 @@ impl Ctx<'_> {
             page_from: if page.is_some() && !self.fields.page_from.is_empty() { hash_of(&self.fields.page_from) } else { 0 },
             page,
             table: table.map(|t| self.table_key(t)).unwrap_or(0),
+            nominal: self.nominal_advances,
             notes: if p.objects.iter().any(|o| matches!(o, InlineObject::NoteRef { .. })) { self.notes_hash } else { 0 },
             excl: if exclusions.is_empty() { 0 } else { hash_of(&format!("{exclusions:?}")) },
             space_before: space_before.to_bits(),
@@ -539,6 +545,7 @@ impl Ctx<'_> {
             field_codes: self.opts.field_codes,
             hide_deleted: self.hide_deleted,
             table,
+            nominal_advances: self.nominal_advances,
             proofing: self.opts.proofing.then_some(self.opts.proof),
             typing_word,
             numeral: self.opts.numeral,
@@ -623,6 +630,7 @@ mod tests {
             pct_base: None,
             quiet_marks: Vec::new(),
             joined: None,
+            nominal_advances: false,
             stacked_marks: Vec::new(),
             mirror: false,
             table_keys: Vec::new(),

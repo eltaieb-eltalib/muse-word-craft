@@ -166,6 +166,19 @@ fn shaping_features(
     all
 }
 
+/// The cluster kind of a grapheme cluster from its first character: a space (or
+/// ideographic space) breaks lines and stretches, a soft hyphen is a zero-width
+/// marker, anything else is text.
+fn cluster_kind(ch: char) -> ClKind {
+    if ch == ' ' || ch == '\u{3000}' {
+        ClKind::Space
+    } else if ch == SOFT_HYPHEN {
+        ClKind::Marker
+    } else {
+        ClKind::Text
+    }
+}
+
 impl<'a> Builder<'a> {
     /// Displayed form of `c` at run-relative byte `at` (Word › Numeral): one char in, one
     /// char out. `rtl` is the shaping direction; in Context mode `context` (from
@@ -726,6 +739,17 @@ impl<'a> Builder<'a> {
             };
             let k = st.size / st.face.upem.max(1.0) as f32;
             let hscale = rc.scale / 100.0;
+            // Round 74: Word measures the text of a table holding a justified paragraph
+            // with nominal (cmap/hmtx) advances, not the shaped (presentation-form)
+            // advances — its ink equals the nominal sum and its rows wrap on nominal
+            // widths (doc2's front-matter index tables). The drawn glyphs stay the
+            // shaped forms, positioned at nominal-advance origins (plus the shaper's
+            // x_offset, as now); justification is unchanged. Latin segments and text
+            // outside such tables keep the shaped advances.
+            let nominal = self.env.nominal_advances && key.complex;
+            // Nominal advance of a displayed-text slice: the (mapped) character's
+            // cmap glyph's hmtx advance, at this size and horizontal scale.
+            let nom_adv = |s: &str| -> f32 { s.chars().map(|c| st.face.advance(st.face.glyph_for(map(c))) as f32 * k * hscale).sum() };
             // Group glyphs by cluster byte offset; graphemes may span several shaper clusters.
             // Complex-script syllables the graphemes split (Myanmar vowel signs, stacked
             // consonants) stay one cluster: the caret never stops inside them.
@@ -743,6 +767,7 @@ impl<'a> Builder<'a> {
                 let mut adv = 0.0f32;
                 // What kerning added to the last glyph's advance: its pair with the next glyph.
                 let mut kern = 0.0f32;
+                let gi0 = gi;
                 while let Some(g) = shaped.get(gi) {
                     if g.cluster >= ge {
                         break;
@@ -756,15 +781,20 @@ impl<'a> Builder<'a> {
                     gi += 1;
                 }
                 let g1 = self.glyphs.len() as u32;
+                // Nominal advances (Round 74): the cluster's advance is the nominal sum
+                // of its (mapped) characters; kerning is a shaped property, so none here.
+                // A cluster whose nominal sum is zero while the shaper gave it width
+                // (a glyph the font lacks) keeps the shaped advance.
+                if let Some(nom) = nominal
+                    .then(|| self.apply_nominal_advance(g0, &shaped[gi0..gi], shape_text.get(gs..).unwrap_or(""), ge - gs, &nom_adv, k * hscale))
+                    .flatten()
+                {
+                    adv = nom;
+                    kern = 0.0;
+                }
                 let s = shape_text.get(gs..ge).unwrap_or("");
                 let ch = s.chars().next().unwrap_or(' ');
-                let kind = kind_override.unwrap_or(if ch == ' ' || ch == '\u{3000}' {
-                    ClKind::Space
-                } else if ch == SOFT_HYPHEN {
-                    ClKind::Marker
-                } else {
-                    ClKind::Text
-                });
+                let kind = kind_override.unwrap_or_else(|| cluster_kind(ch));
                 let adv = if kind == ClKind::Marker { 0.0 } else { adv + rc.spacing };
                 // Clusters index the document text, never the displayed text.
                 let (cs, ce) = if substituted { remap_range(&map_starts, &orig_of, sub.len(), gs, ge) } else { (gs, ge) };
@@ -783,10 +813,45 @@ impl<'a> Builder<'a> {
                     kern: if kind == ClKind::Text && g1 == g0 + 1 { kern } else { 0.0 },
                 });
             }
-            if matches!(dir, Dir::Para) {
+            // Nominal advances already give each letter of a ligature its own
+            // (mapped) character's advance, so there is nothing to split (Round 74).
+            if matches!(dir, Dir::Para) && !nominal {
                 self.split_ligature_advances(seg_c0, rc.spacing, key.rtl);
             }
         }
+    }
+
+    /// Move a cluster's glyphs to their nominal origins (Round 74) and return the
+    /// cluster's nominal advance: each glyph's advance is the nominal advance of
+    /// the (mapped) characters before its cluster within the cluster, so the drawn
+    /// shaped forms sit where Word puts them. `rest` is the shaped text from the
+    /// cluster's start and `span` the cluster's length in bytes; a glyph's offset
+    /// within `rest` is its cluster minus the first glyph's cluster (the cluster
+    /// start — a glyphless cluster has no glyphs to move). Returns `None` — keep
+    /// the shaped advance — when the nominal sum is zero while the shaper gave
+    /// the cluster width (a glyph the font lacks).
+    fn apply_nominal_advance(
+        &mut self,
+        g0: u32,
+        shaped: &[wordcraft_fonts::ShapedGlyph],
+        rest: &str,
+        span: usize,
+        nom_adv: &impl Fn(&str) -> f32,
+        scale: f32,
+    ) -> Option<f32> {
+        let base = shaped.first().map(|g| g.cluster).unwrap_or(0);
+        let nom = nom_adv(rest.get(..span).unwrap_or(""));
+        let shaped_adv: f32 = shaped.iter().map(|g| g.x_advance as f32 * scale).sum();
+        if nom <= 0.0 && shaped_adv > 0.0 {
+            return None;
+        }
+        for (n, g) in shaped.iter().enumerate() {
+            let pre = nom_adv(rest.get(..g.cluster.saturating_sub(base)).unwrap_or(""));
+            if let Some(glyph) = self.glyphs.get_mut(g0 as usize + n) {
+                glyph.dx = pre + g.x_offset as f32 * scale;
+            }
+        }
+        Some(nom)
     }
 
     /// A ligature glyph (fi, ffi, lam-alef) sits on the first cluster of the letters it draws and
@@ -1199,5 +1264,66 @@ mod tests {
         assert_eq!(shaping_features(Some(sc), false, kern_off)[1], liga_on);
         // No ligature setting at all: the shaper's defaults stay (all kern_off).
         assert_eq!(shaping_features(None, true, kern_off), [kern_off; 5]);
+    }
+
+    /// Round 74: a table holding a justified paragraph measures its text with
+    /// nominal (cmap/hmtx) advances, so each glyph moves to its nominal origin —
+    /// the nominal advance of the characters before its cluster — and the cluster's
+    /// advance becomes the nominal sum. Here the shaped advances (5 pt per glyph)
+    /// differ from the nominal ones (10 pt per character): without the fix the
+    /// glyphs stay at their shaped origins and the cluster keeps its shaped width.
+    #[test]
+    fn nominal_advance_moves_glyphs_to_nominal_origins() {
+        let d = Document::new();
+        let fields = crate::FieldCtx::default();
+        let env = ParaEnv {
+            doc: &d,
+            fields: &fields,
+            width: 400.0,
+            label: None,
+            show_hidden: false,
+            hide_deleted: Default::default(),
+            table: None,
+            nominal_advances: true,
+            proofing: None,
+            typing_word: None,
+            field_codes: false,
+            grid: Default::default(),
+            exclusions: &[],
+            space_before: 0.0,
+            eq_number: 0,
+            numeral: Default::default(),
+            read_line_spacing: None,
+            fit_objects: false,
+            fitted: &[],
+            joined: false,
+        };
+        // Three one-character clusters ("abc"), each drawn by one shaped glyph of
+        // 5 pt advance at a shaped origin, with a 1 pt GPOS x-offset on the second.
+        let shaped: Vec<wordcraft_fonts::ShapedGlyph> = (0..3)
+            .map(|i| wordcraft_fonts::ShapedGlyph { gid: (i + 1) as u32, cluster: i, x_advance: 5, x_offset: if i == 1 { 1 } else { 0 }, y_offset: 0 })
+            .collect();
+        let mut b = Builder {
+            env: &env,
+            styles: Vec::new(),
+            style_index: Default::default(),
+            glyphs: vec![Glyph { gid: 1, dx: 0.0, dy: 0.0 }, Glyph { gid: 2, dx: 5.0, dy: 0.0 }, Glyph { gid: 3, dx: 10.0, dy: 0.0 }],
+            clusters: Vec::new(),
+            levels: Vec::new(),
+            shown: Vec::new(),
+            substituted: Vec::new(),
+        };
+        let nom_adv = |s: &str| s.chars().count() as f32 * 10.0;
+        let adv = b.apply_nominal_advance(0, &shaped, "abc", 3, &nom_adv, 1.0);
+        assert_eq!(adv, Some(30.0));
+        assert_eq!(b.glyphs[0].dx, 0.0);
+        assert_eq!(b.glyphs[1].dx, 11.0);
+        assert_eq!(b.glyphs[2].dx, 20.0);
+        // A cluster whose nominal sum is zero while the shaper gave it width (a
+        // glyph the font lacks) keeps its shaped advance and its glyphs stay put.
+        let zero = |_s: &str| 0.0f32;
+        let adv = b.apply_nominal_advance(0, &shaped, "abc", 3, &zero, 1.0);
+        assert_eq!(adv, None);
+        assert_eq!(b.glyphs[1].dx, 11.0);
     }
 }

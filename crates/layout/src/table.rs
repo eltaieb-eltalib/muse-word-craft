@@ -219,6 +219,9 @@ fn measure_para(p: &wordcraft_doc::Paragraph, env: &crate::para::ParaEnv) -> (f3
 /// after [`MEASURE_BUDGET`] paragraphs the remaining rows are skipped.
 pub fn measure_table_columns(doc: &wordcraft_doc::Document, t: &Table) -> Vec<(f32, f32)> {
     use wordcraft_doc::Block;
+    // Round 74: autofit widths are measured with the same advance model Word
+    // lays the table out with.
+    let nominal = table_uses_nominal_advances(doc, t);
     let style = t.props.style.as_deref().and_then(|id| doc.styles.table_style(id));
     let margins_def = default_margins(t, style.as_ref());
     let ncols = grid_cols(t).clamp(1, wordcraft_doc::table::MAX_COLS);
@@ -243,6 +246,7 @@ pub fn measure_table_columns(doc: &wordcraft_doc::Document, t: &Table) -> Vec<(f
                 field_codes: false,
                 hide_deleted: Default::default(),
                 table: text.as_ref(),
+                nominal_advances: nominal,
                 proofing: None,
                 typing_word: None,
                 // Measurement uses a fixed environment (like show_hidden/proofing above).
@@ -642,6 +646,21 @@ fn table_frame(ctx: &mut Ctx, t: &Table, avail: f32, depth: usize, style: Option
     TableFrame { ncols, colx, acc, total, margins_def, tborders, rtl, x }
 }
 
+/// Whether Word measures this table's cell text with nominal (cmap/hmtx) advances
+/// rather than the shaped (presentation-form) advances (Round 74): a table holding
+/// a justified paragraph — doc2's front-matter index tables, whose ink equals the
+/// nominal sum and whose rows wrap on nominal widths, while every other table in
+/// the corpus (SM, POM, doc2 body tables) is shaped. The check reads the resolved
+/// alignment (paragraph style chain + direct formatting); a table style setting
+/// jc=both is not caught (no such style in the corpus). Nested tables decide for
+/// themselves when they are laid out, so their paragraphs are not counted here.
+fn table_uses_nominal_advances(doc: &wordcraft_doc::Document, t: &Table) -> bool {
+    t.rows.iter().flat_map(|r| &r.cells).flat_map(|c| &c.blocks).any(|b| match &**b {
+        Block::Para(p) => doc.styles.resolve_para(&p.props).align == Align::Justify,
+        Block::Table(_) => false,
+    })
+}
+
 pub fn layout_table(ctx: &mut Ctx, story: StoryRef, t: &Table, path: &[u32], avail: f32, depth: usize) -> TableLayout {
     layout_table_rows(ctx, story, t, path, avail, depth, None)
 }
@@ -688,6 +707,10 @@ pub(crate) fn merge_rows_after(t: &Table, ri: usize) -> usize {
 /// [`layout_table`], or with `only` = (row, room) just that row, its merged cells aligned within
 /// `room` (see [`layout_table_row_in`]).
 fn layout_table_rows(ctx: &mut Ctx, story: StoryRef, t: &Table, path: &[u32], avail: f32, depth: usize, only: Option<(usize, f32)>) -> TableLayout {
+    // Round 74: this table's cells are measured with nominal advances when it
+    // holds a justified paragraph; restored on the way out so a nested table's
+    // own setting, and the text after this table, are unaffected.
+    let prev_nominal = std::mem::replace(&mut ctx.nominal_advances, table_uses_nominal_advances(ctx.doc, t));
     let style = table_style(ctx, t);
     // Cell text formatting and looks per set of style parts, built once per table.
     let mut cell_text: Vec<(Region, CellText)> = Vec::new();
@@ -869,7 +892,9 @@ fn layout_table_rows(ctx: &mut Ctx, story: StoryRef, t: &Table, path: &[u32], av
         rows.push(cells);
     }
     grow_vertical_merges(&rows, &mut heights);
-    finish_table_rows(ctx, TableRows { story, table: t, path, depth, cell_text, rows, heights, bottoms, edges, x, total, only })
+    let out = finish_table_rows(ctx, TableRows { story, table: t, path, depth, cell_text, rows, heights, bottoms, edges, x, total, only });
+    ctx.nominal_advances = prev_nominal;
+    out
 }
 
 fn grow_vertical_merges(rows: &[Vec<CellBox>], heights: &mut [f32]) {
@@ -2005,5 +2030,28 @@ mod width_tests {
         let mut grid = [30.0, 40.0, 50.0];
         autofit(&mut grid, &[(10.0, 10.0), (20.0, 20.0), (30.0, 30.0)], &table, 120.0);
         assert_eq!(grid, [30.0, 40.0, 50.0]);
+    }
+
+    /// Round 74: only a table holding a justified paragraph measures its cell text
+    /// with nominal advances — a centred or unaligned paragraph, or a table with no
+    /// justified paragraph at all, stays on the shaped advances.
+    #[test]
+    fn nominal_advances_scope_is_tables_holding_a_justified_paragraph() {
+        use wordcraft_doc::props::ParaProps;
+        let d = wordcraft_doc::Document::new();
+        let mut t = Table::new(1, 1, 260.0);
+        let mut p = Paragraph::with_text("x", Default::default());
+        p.props = ParaProps { align: Some(Align::Justify), ..Default::default() };
+        t.rows[0].cells[0].blocks = vec![wordcraft_doc::para_block(p)];
+        assert!(table_uses_nominal_advances(&d, &t));
+        let mut p = Paragraph::with_text("x", Default::default());
+        p.props = ParaProps { align: Some(Align::Center), ..Default::default() };
+        t.rows[0].cells[0].blocks = vec![wordcraft_doc::para_block(p)];
+        assert!(!table_uses_nominal_advances(&d, &t));
+        let p = Paragraph::with_text("x", Default::default());
+        t.rows[0].cells[0].blocks = vec![wordcraft_doc::para_block(p)];
+        assert!(!table_uses_nominal_advances(&d, &t));
+        let t = Table::new(1, 1, 260.0);
+        assert!(!table_uses_nominal_advances(&d, &t));
     }
 }
