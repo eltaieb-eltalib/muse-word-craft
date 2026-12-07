@@ -415,10 +415,22 @@ pub(crate) fn place_table(ctx: &mut Ctx, pb: &mut PageBuilder, t: &wordcraft_doc
             let cur = rest.as_ref().or(aligned.as_ref()).unwrap_or(row);
             // A fitting kept row follows the next row when that row cannot start below it.
             // Move only the prefix's start; an oversized follower cannot separate its kept rows.
+            // But not the first data row under a header that started the page (Round 67):
+            // moving it would leave the repeated header alone on the page, as Word never
+            // does — doc2 tbl315/324 defer their first data row on a kept prefix of
+            // 510.777 pt against a 570.066 pt fresh page, although the follower
+            // (78.684 pt) makes the chain 589.461 pt, so the move only manufactures
+            // a header-only first page while the follower still flows to the next
+            // page. Word places the prefix and lets the follower flow. The gate is
+            // the header standing alone, not the chain fitting on a fresh page: an
+            // oversized follower (taller than the page) still moves its kept prefix
+            // (`oversized_kept_rows_finish`, `kept_prefix_stays_together`), so the
+            // fit test stays the prefix alone.
             let defer_kept = pb.y + cur.height <= pb.bottom + 0.01
                 && !pb.web
                 && !pb.at_top()
                 && !fresh
+                && !under_top_headers
                 && rest.is_none()
                 && ri.checked_sub(1).and_then(|prev| kept.get(prev)).is_none_or(|&(end, _)| end < ri)
                 && kept.get(ri).is_some_and(|&(end, height)| {

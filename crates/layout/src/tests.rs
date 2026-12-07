@@ -14171,6 +14171,77 @@ fn keep_next_heading_moves_with_chained_table_when_the_whole_table_does_not_fit(
     assert_eq!(pages(fit, false), [0, 1], "control: no cell chain, the heading stays and the table starts fresh");
     assert_eq!(pages(fit, true), [1, 2], "the heading moves with the chain and the table starts after it: {fit}");
 }
+/// A kept first data row under a header that started the page does NOT move
+/// to the next page (Round 67: doc2 tbl315/324 — Word puts the header and
+/// the data rows on the first page, the summary row on the second; WordCraft
+/// left the header alone on the first page). Moving it would leave the
+/// repeated header alone on the page, as Word never does: the kept prefix
+/// (rows 1–5, ~552.5 pt) fits on a fresh page after the header, but the
+/// follower makes the chain taller than the page, so the move cannot put the
+/// chain together — the follower still flows to the next page. The gate is
+/// the header standing alone, not the chain fitting: an oversized follower
+/// (taller than the page) still moves its kept prefix
+/// (`oversized_kept_rows_finish`, `kept_prefix_stays_together`), so the fit
+/// test stays the prefix alone. The control below pins that legitimate move:
+/// a mid-page table whose chain fits whole on a fresh page still moves its
+/// prefix there.
+#[test]
+fn header_at_the_top_of_a_page_keeps_its_first_row() {
+    use wordcraft_doc::props::HeightRule;
+    crate::test_fonts();
+    // Pages of the header cell, the first data cell and the last row's cell.
+    let pages = |at_least: f32, fillers: usize| -> [usize; 3] {
+        let mut d = Document::new();
+        let plain = ParaProps {
+            space_before: Some(0.0),
+            space_after: Some(0.0),
+            line_spacing: Some(wordcraft_doc::props::LineSpacing::Multiple(1.0)),
+            ..Default::default()
+        };
+        let para = |text: &str, p: &ParaProps| {
+            let mut x = wordcraft_doc::Paragraph::with_text(text, Default::default());
+            x.props = p.clone();
+            wordcraft_doc::para_block(x)
+        };
+        d.body = (0..fillers).map(|i| para(&format!("F{i}"), &plain)).collect();
+        // One header row and six can't-split data rows; the cell paragraphs
+        // carry keepNext on every data row but the last (the tbl315/324 shape).
+        let mut t = Table::new(7, 1, 468.0);
+        t.rows[0].props.header = true;
+        t.rows[0].props.cant_split = true;
+        t.rows[0].cells[0].blocks = vec![wordcraft_doc::para_block(wordcraft_doc::Paragraph::with_text("head", Default::default()))];
+        for (ri, row) in t.rows.iter_mut().enumerate().skip(1) {
+            row.props.cant_split = true;
+            row.props.height_rule = HeightRule::AtLeast;
+            row.props.height = Some(at_least);
+            let mut cell = wordcraft_doc::Paragraph::with_text("cell", Default::default());
+            cell.props = ParaProps { keep_next: Some(ri < 6), ..plain.clone() };
+            row.cells[0].blocks = vec![wordcraft_doc::para_block(cell)];
+        }
+        d.body.push(Arc::new(Block::Table(t)));
+        let l = lay(&d);
+        let at = |ri: usize| {
+            let pos = Pos { story: StoryRef::Body, path: Path(vec![fillers as u32, ri as u32, 0, 0]), off: 0 };
+            l.caret(&pos).unwrap().page
+        };
+        [at(0), at(1), at(6)]
+    };
+    // The table starts at the top of the first page; each data row is ~110.5 pt,
+    // so the kept prefix (rows 1–5, ~552.5 pt) fits on a fresh page after the
+    // header (~617.5 pt) but the chain with its last row (~663 pt) does not —
+    // the old rule moves the first data row anyway, leaving the header alone.
+    // Without the fix the first data row moves to the second page and the last
+    // row to the third; with it the first data row stays under the header.
+    assert_eq!(pages(110.0, 0), [0, 0, 1], "the first data row stays with the header; only the last row flows");
+    // Control: a mid-page table whose chain fits whole on a fresh page still
+    // moves its prefix there — the header stays where it is, the data rows
+    // start on the next page together. Each data row is ~100.5 pt, so the
+    // kept prefix (rows 1–3, ~301.5 pt) plus its last row (~100.5 pt) fits on
+    // a fresh page; find a filler count that starts the table far enough down
+    // the page that the last row cannot start after the prefix there.
+    let fit = (0..80).find(|n| pages(100.0, *n) == [0, 1, 1]).expect("a filler count that starts the table mid-page with a fitting chain");
+    assert_eq!(pages(100.0, fit), [0, 1, 1], "a chain that fits whole still moves together: {fit}");
+}
 #[test]
 fn keep_with_next_carries_the_heading_when_widow_control_moves_the_next_paragraph() {
     crate::test_fonts();
